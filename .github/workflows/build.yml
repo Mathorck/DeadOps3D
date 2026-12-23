@@ -104,7 +104,6 @@ jobs:
           node .github/scripts/web-test.mjs site shots || code=$?
           import -window root shots/host.png
           grep 'GAME:' host.log | tail -20
-          for f in shots/*.png; do echo "SHOT $f"; convert $f -resize 640x -quality 70 jpg:- | base64 -w 0; echo; done # temporary
           test "${code:-0}" = 0
           grep -q '(web)' host.log # the host has seen the browser
 

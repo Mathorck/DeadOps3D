@@ -27,17 +27,31 @@ Il s'agit d'un **FPS multijoueur** en mode **tous contre tous** (Deathmatch), d�
    ```
    Il n'y a rien d'autre à installer ni à configurer.
 
+## Versions déjà compilées
+GitHub compile le jeu pour Windows, Linux et macOS à chaque modification : ouvrez l'onglet **Actions**, cliquez sur la dernière exécution et téléchargez le fichier de votre système. Il n'y a pas besoin d'installer .NET.
+
+La version web est mise à jour à chaque modification de la branche `main`. La première fois, choisissez **GitHub Actions** comme source dans **Settings > Pages**.
+
+Pour la compiler soi-même : `dotnet workload install wasm-tools`, puis `dotnet publish web/DeadOpsArcade3D.Web.csproj -c Release`.
+
 ## Comment jouer
 Choisissez un pseudo au démarrage. Il est gardé pour la prochaine fois.
 
 ### Pour héberger une partie :
-1. Allez dans **Heberger**, donnez un nom au serveur et appuyez sur Entrée.
+1. Allez dans **Héberger**, donnez un nom à la partie et cliquez sur **Héberger**.
 
 ### Pour rejoindre une partie :
 1. Les parties du réseau local apparaissent toutes seules dans **Jouer**.
 2. Cliquez sur une partie pour la rejoindre.
 
-Si une partie n'apparaît pas, entrez l'adresse IP de l'hôte dans **Direct Connect** puis appuyez sur Entrée.
+Si une partie n'apparaît pas, entrez l'adresse IP de l'hôte en bas de la page **Jouer**, puis cliquez sur **Rejoindre**.
+
+### Pour jouer dans un navigateur :
+1. Sur le PC qui héberge, allez dans **Héberger** et cliquez sur **Copier le lien**, puis envoyez ce lien aux joueurs.
+2. Ouvrez le lien dans **Chrome** ou **Edge**, sur le même réseau que l'hôte.
+3. Si le navigateur demande l'accès au réseau local, acceptez.
+
+La version web se trouve sur <https://mathorck.github.io/fps-multijoueur-raylib/>. Elle permet de rejoindre une partie, mais pas d'en héberger une.
 
 ### Personnage
 Choisissez votre personnage dans l'onglet **Personnage** du menu principal : robot, astronaute ou pieuvre. Les autres joueurs vous voient avec ce personnage.
