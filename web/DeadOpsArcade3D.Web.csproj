@@ -37,12 +37,11 @@
         <WasmExtraFilesToDeploy Include="index.html" TargetPath="index.html"/>
         <WasmExtraFilesToDeploy Include="main.js" TargetPath="main.js"/>
         <!-- Only what the game really loads -->
-        <GameFile Include="../fps-multijoueur-raylib/ressources/model3d/ammo/bullet.glb" Folder="model3d/ammo"/>
-        <GameFile Include="../fps-multijoueur-raylib/ressources/model3d/character/*.glb" Exclude="../fps-multijoueur-raylib/ressources/model3d/character/greenman.glb" Folder="model3d/character"/>
-        <GameFile Include="../fps-multijoueur-raylib/ressources/model3d/scattergun.glb" Folder="model3d"/>
-        <GameFile Include="../fps-multijoueur-raylib/ressources/sound/bullet.wav" Folder="sound"/>
-        <GameFile Include="../fps-multijoueur-raylib/ressources/textures/Map.png;../fps-multijoueur-raylib/ressources/textures/Under.png" Folder="textures"/>
-        <WasmFilesToIncludeInFileSystem Include="@(GameFile)" TargetPath="ressources/%(GameFile.Folder)/%(Filename)%(Extension)"/>
+        <WasmFilesToIncludeInFileSystem Include="../fps-multijoueur-raylib/ressources/model3d/ammo/bullet.glb" TargetPath="ressources/model3d/ammo/%(Filename)%(Extension)"/>
+        <WasmFilesToIncludeInFileSystem Include="../fps-multijoueur-raylib/ressources/model3d/character/*.glb" Exclude="../fps-multijoueur-raylib/ressources/model3d/character/greenman.glb" TargetPath="ressources/model3d/character/%(Filename)%(Extension)"/>
+        <WasmFilesToIncludeInFileSystem Include="../fps-multijoueur-raylib/ressources/model3d/scattergun.glb" TargetPath="ressources/model3d/%(Filename)%(Extension)"/>
+        <WasmFilesToIncludeInFileSystem Include="../fps-multijoueur-raylib/ressources/sound/bullet.wav" TargetPath="ressources/sound/%(Filename)%(Extension)"/>
+        <WasmFilesToIncludeInFileSystem Include="../fps-multijoueur-raylib/ressources/textures/Map.png;../fps-multijoueur-raylib/ressources/textures/Under.png" TargetPath="ressources/textures/%(Filename)%(Extension)"/>
     </ItemGroup>
 
     <!-- Raylib is compiled here from its source: the one of the package only knows WebGL 1, and comes from a newer Emscripten than the one of .NET -->
