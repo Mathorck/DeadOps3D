@@ -8,10 +8,10 @@ public static class FullScreenMessage
     /// <summary>Shows the message for one frame</summary>
     public static void Draw(string message, Color background, Color color)
     {
-        int fontSize = GetScreenHeight() / 25;
+        float size = GetScreenHeight() / 25;
         BeginDrawing();
         ClearBackground(background);
-        DrawText(message, (GetScreenWidth() - MeasureText(message, fontSize)) / 2, (GetScreenHeight() - fontSize) / 2, fontSize, color);
+        UiText.DrawCentered(message, new Rectangle(0, 0, GetScreenWidth(), GetScreenHeight()), size, color);
         EndDrawing();
     }
 }

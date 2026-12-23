@@ -1,6 +1,7 @@
 namespace DeadOpsArcade3D.Renderables.Widgets;
 
 using System.Numerics;
+using DeadOpsArcade3D.Graphics;
 using DeadOpsArcade3D.Interfaces;
 using DeadOpsArcade3D.Interfaces.Services;
 using DeadOpsArcade3D.Models.Enums;
@@ -12,6 +13,8 @@ using static Raylib_cs.Raylib;
 /// </summary>
 public class SettingsMenu : IWidget
 {
+    private const float HEIGHT = 84, MIN_WIDTH = 92; // in units: every page fits in this space
+
     private static readonly (int Width, int Height)[] _windowSizes =
     {
         (800, 600), (1024, 768), (1280, 720), (1366, 768), (1600, 900), (1920, 1080), (2560, 1440), (3840, 2160)
@@ -35,11 +38,7 @@ public class SettingsMenu : IWidget
         [KeyboardKey.Down] = "Bas", [KeyboardKey.Left] = "Gauche", [KeyboardKey.Right] = "Droite"
     };
 
-    private static readonly Color _panelColor = new(18, 19, 26, 235);
-    private static readonly Color _rowColor = new(255, 255, 255, 14);
-    private static readonly Color _widgetColor = new(70, 74, 90, 255);
-    private static readonly Color _hoverColor = new(100, 106, 128, 255);
-    private static readonly Color _accent = new(240, 92, 168, 255); // same pink as the LEDs
+    private static readonly Color _accent = UiColors.Pink;
 
     private readonly ISettingsService _settings;
     private readonly IDisplayService _display;
@@ -67,6 +66,9 @@ public class SettingsMenu : IWidget
         if (display.HasWindow) _tabs.Insert(0, ("Affichage", DrawDisplay));
     }
 
+    /// <summary>Where the menu is drawn, null for the middle of the window</summary>
+    public Rectangle? Area { get; set; }
+
     /// <summary>Number of the button clicked during the last Draw, -1 if none</summary>
     public int ClickedButton { get; private set; } = -1;
 
@@ -79,20 +81,25 @@ public class SettingsMenu : IWidget
     public void Draw()
     {
         float screenWidth = GetScreenWidth(), screenHeight = GetScreenHeight();
-        _unit = Math.Min(screenHeight, screenWidth * 0.75f) / 100f;
-        _width = 120 * _unit;
-        float height = 84 * _unit, top = (screenHeight - height) / 2;
-        _x = (screenWidth - _width) / 2;
+        _unit = UiLayout.Unit;
+        _panel = new Rectangle((screenWidth - 120 * _unit) / 2, (screenHeight - HEIGHT * _unit) / 2, 120 * _unit, HEIGHT * _unit);
+        if (Area is { } area)
+        {
+            _panel = area;
+            _unit = Math.Min(area.Height / HEIGHT, area.Width / MIN_WIDTH);
+        }
+        float height = _panel.Height, top = _panel.Y;
+        _x = _panel.X;
+        _width = _panel.Width;
         _hovered = false;
         if (!IsMouseButtonDown(MouseButton.Left)) _draggedSlider = null;
 
-        _panel = new Rectangle(_x, top, _width, height);
-        DrawRectangleRec(_panel, _panelColor);
+        DrawRectangleRec(_panel, UiColors.Panel);
 
         for (int i = 0; i < _tabs.Count; i++)
         {
             float tabWidth = _width / _tabs.Count;
-            if (!DrawButton(new Rectangle(_x + i * tabWidth, top, tabWidth, 8 * _unit), _tabs[i].Name, i == _currentTab ? _accent : _widgetColor)) continue;
+            if (!DrawButton(new Rectangle(_x + i * tabWidth, top, tabWidth, 8 * _unit), _tabs[i].Name, i == _currentTab ? _accent : UiColors.Widget)) continue;
             _currentTab = i;
             _waitingFor = null;
         }
@@ -107,10 +114,10 @@ public class SettingsMenu : IWidget
         Rectangle button = new(_x, top + height - 10 * _unit, buttonWidth, 7 * _unit);
         for (int i = 0; i < _buttons.Length; i++)
         {
-            if (DrawButton(button, _buttons[i], _widgetColor)) ClickedButton = i;
+            if (DrawButton(button, _buttons[i], UiColors.Widget)) ClickedButton = i;
             button.X += buttonWidth + 2 * _unit;
         }
-        if (DrawButton(button, "Par défaut", _widgetColor))
+        if (DrawButton(button, "Par défaut", UiColors.Widget))
         {
             _settings.Reset();
             _display.Apply();
@@ -177,7 +184,7 @@ public class SettingsMenu : IWidget
             _display.Apply();
         }
 
-        if (settings.VSync) Note("Avec la synchronisation verticale, le jeu ne dépasse jamais la fréquence de l'écran.");
+        if (settings.VSync) Note("Les FPS ne dépassent pas la fréquence de l'écran.");
     }
 
     private void DrawGraphics(GameSettings settings)
@@ -230,7 +237,7 @@ public class SettingsMenu : IWidget
         {
             bool waiting = _waitingFor == rowAction;
             Rectangle area = Row(name);
-            if (DrawButton(area, waiting ? "Appuyez sur une touche" : settings.Keys[rowAction].Label, waiting ? _accent : _widgetColor))
+            if (DrawButton(area, waiting ? "Appuyez sur une touche" : settings.Keys[rowAction].Label, waiting ? _accent : UiColors.Widget))
                 _waitingFor = rowAction;
         }
     }
@@ -267,8 +274,8 @@ public class SettingsMenu : IWidget
     private Rectangle Row(string name, bool enabled = true)
     {
         float height = 6 * _unit;
-        DrawRectangleRec(new Rectangle(_x, _y, _width, height), _rowColor);
-        DrawLabel(name, _x + 2 * _unit, _y, height, enabled ? Color.RayWhite : Color.Gray);
+        DrawRectangleRec(new Rectangle(_x, _y, _width, height), UiColors.Row);
+        DrawLabel(name, _x + 2 * _unit, _y, height, _width * 0.52f - 3 * _unit, enabled ? UiColors.Text : Color.Gray);
         Rectangle area = new(_x + _width * 0.52f, _y, _width * 0.48f, height);
         _y += height + 1 * _unit;
         return area;
@@ -278,12 +285,12 @@ public class SettingsMenu : IWidget
     private bool Choice(string name, string value, ref int index, int count, bool enabled = true)
     {
         Rectangle area = Row(name, enabled);
-        DrawCentered(value, area, enabled ? Color.RayWhite : Color.Gray);
+        DrawCentered(value, area, enabled ? UiColors.Text : Color.Gray);
         if (!enabled) return false;
 
         int step = 0;
-        if (DrawButton(area with { Width = area.Height }, "<", _widgetColor)) step = -1;
-        if (DrawButton(area with { X = area.X + area.Width - area.Height, Width = area.Height }, ">", _widgetColor)) step = 1;
+        if (DrawButton(area with { Width = area.Height }, "<", UiColors.Widget)) step = -1;
+        if (DrawButton(area with { X = area.X + area.Width - area.Height, Width = area.Height }, ">", UiColors.Widget)) step = 1;
         if (step == 0) return false;
         index = (Math.Max(index, 0) + step + count) % count;
         return true;
@@ -291,7 +298,7 @@ public class SettingsMenu : IWidget
 
     private bool Toggle(string name, ref bool value)
     {
-        if (!DrawButton(Row(name), value ? "Oui" : "Non", value ? _accent : _widgetColor)) return false;
+        if (!DrawButton(Row(name), value ? "Oui" : "Non", value ? _accent : UiColors.Widget)) return false;
         value = !value;
         return true;
     }
@@ -314,10 +321,10 @@ public class SettingsMenu : IWidget
         _hovered |= over || dragged;
 
         float filled = (value - min) / (max - min) * bar.Width;
-        DrawRectangleRec(bar, _widgetColor);
+        DrawRectangleRec(bar, UiColors.Widget);
         DrawRectangleRec(bar with { Width = filled }, _accent);
-        DrawRectangleRec(new Rectangle(bar.X + filled - _unit * 0.7f, area.Y + area.Height * 0.2f, _unit * 1.4f, area.Height * 0.6f), Color.RayWhite);
-        DrawCentered(format(value), new Rectangle(bar.X + bar.Width, area.Y, textWidth, area.Height), Color.RayWhite);
+        DrawRectangleRec(new Rectangle(bar.X + filled - _unit * 0.7f, area.Y + area.Height * 0.2f, _unit * 1.4f, area.Height * 0.6f), UiColors.Text);
+        DrawCentered(format(value), new Rectangle(bar.X + bar.Width, area.Y, textWidth, area.Height), UiColors.Text);
         return value;
     }
 
@@ -325,26 +332,25 @@ public class SettingsMenu : IWidget
     {
         bool over = CheckCollisionPointRec(GetMousePosition(), area) && _draggedSlider == null;
         _hovered |= over;
-        DrawRectangleRec(area, over && color.Equals(_widgetColor) ? _hoverColor : color);
-        DrawCentered(text, area, Color.White);
+        DrawRectangleRec(area, over && color.Equals(UiColors.Widget) ? UiColors.WidgetHover : color);
+        DrawCentered(text, area, color.Equals(_accent) ? UiColors.Dark : UiColors.Text);
         return over && IsMouseButtonPressed(MouseButton.Left);
     }
 
     private void Note(string text)
     {
-        DrawLabel(text, _x, _y, 5 * _unit, Color.LightGray, 2.2f);
+        DrawLabel(text, _x, _y, 5 * _unit, _width, UiColors.Dim, 2.6f);
     }
 
-    private void DrawLabel(string text, float left, float top, float height, Color color, float size = 3f)
+    private void DrawLabel(string text, float left, float top, float height, float maxWidth, Color color, float size = 3f)
     {
-        int fontSize = (int)(size * _unit);
-        DrawText(text, (int)left, (int)(top + (height - fontSize) / 2), fontSize, color);
+        float fontSize = UiText.Fit(text, size * _unit, maxWidth);
+        UiText.Draw(text, left, top + (height - fontSize) / 2, fontSize, color);
     }
 
     private void DrawCentered(string text, Rectangle area, Color color)
     {
-        int fontSize = (int)(3 * _unit), textWidth = MeasureText(text, fontSize);
-        DrawText(text, (int)(area.X + (area.Width - textWidth) / 2), (int)(area.Y + (area.Height - fontSize) / 2), fontSize, color);
+        UiText.DrawCentered(text, area, UiText.Fit(text, 3 * _unit, area.Width - _unit), color);
     }
 
     #endregion

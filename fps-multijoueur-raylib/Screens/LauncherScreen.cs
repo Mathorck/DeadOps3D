@@ -1,6 +1,7 @@
 namespace DeadOpsArcade3D.Screens;
 
 using System.Net.Sockets;
+using System.Numerics;
 using DeadOpsArcade3D.Graphics;
 using DeadOpsArcade3D.Helpers;
 using DeadOpsArcade3D.Interfaces;
@@ -8,34 +9,46 @@ using DeadOpsArcade3D.Interfaces.Services;
 using DeadOpsArcade3D.Models.Dtos;
 using DeadOpsArcade3D.Models.Enums;
 using DeadOpsArcade3D.Models.Settings;
+using DeadOpsArcade3D.Renderables;
 using DeadOpsArcade3D.Renderables.Widgets;
 using static Raylib_cs.Raylib;
 
 /// <summary>Hosts or joins a game, and changes the settings</summary>
 public class LauncherScreen : IScreen
 {
-    private const int MAX_SERVERS_SHOWN = 10;
-    private const string COPY_LINK = "Copier le lien de la version web";
+    private const int MAX_ADDRESS_LENGTH = 20;
+    private const float HEADING_SIZE = 4.6f, TEXT_SIZE = 3f, SMALL_SIZE = 2.4f; // in units of the layout
+    private const float ROW_HEIGHT = 6.5f, ROW_STEP = 7.3f;
+    private const float MIN_STAGE_WIDTH = 24;
+
+    private static readonly Color _playColor = UiColors.Cyan, _hostColor = UiColors.Orange, _skinColor = UiColors.Green, _settingsColor = UiColors.Pink;
 
     private readonly IDisplayService _display;
-    private readonly INicknameService _nickname;
     private readonly IClientService _client;
     private readonly IServerService? _server;
     private readonly IDiscoverySearch? _search;
     private readonly SettingsMenu _settingsMenu;
     private readonly SkinSelector _skinSelector;
-    private readonly (LauncherPage Page, string Text)[] _tabs;
-    private readonly Button _join = new("REJOINDRE", Color.Blue, Color.DarkBlue, Color.White);
-    private readonly TextField _address = new("IP", 20, Color.Black);
-    private readonly TextField _directJoin = new("Direct Connect", 20, Color.Red);
+    private readonly LauncherScene _scene;
+    private readonly TitleSign _title;
+
+    // The last item, "Quitter", has no page
+    private readonly LauncherPage[] _pages;
+    private readonly SideMenu _menu;
     private LauncherPage _currentPage = LauncherPage.Play;
 
-    private static readonly (LauncherPage Page, string Text)[] _allTabs =
-    {
-        (LauncherPage.Host, "Heberger"), (LauncherPage.Play, "Jouer"), (LauncherPage.Skin, "Personnage"), (LauncherPage.Settings, "Paramètres")
-    };
+    private readonly TextField _address = new("Adresse IP", MAX_ADDRESS_LENGTH, _playColor, character => character > ' ');
+    private readonly Button _join = new("Rejoindre", _playColor);
+    private int _firstServer;
 
-    // Message shown at the bottom of the pages, for example when a connection failed
+    private readonly TextField _serverName;
+    private readonly CheckBox _serverOnly = new("Serveur seul, sans jouer", _hostColor);
+    private readonly Button _host = new("Héberger", _hostColor);
+    private readonly Button _copyLink = new("Copier le lien");
+    private readonly string? _localAddress;
+    private bool _isLinkCopied;
+
+    // Message shown at the bottom of the panel, for example when a connection failed
     private string _error;
 
     private NextScreen? _result;
@@ -44,36 +57,44 @@ public class LauncherScreen : IScreen
     private Task<bool>? _connection;
     private string _connectionHost = "";
 
-    private readonly Button _copyLink = new(COPY_LINK, Color.Blue, Color.DarkBlue, Color.White);
-    private readonly string? _localAddress;
-    private bool _isLinkCopied;
-    private string _serverName = "";
-    private bool _serverOnly;
-
     /// <summary>Creates the launcher</summary>
     /// <param name="display">Window</param>
     /// <param name="nickname">Name of the player</param>
     /// <param name="client">Used to join a game</param>
     /// <param name="server">Used to host a game, null in a browser</param>
     /// <param name="discovery">Finds the games on the network, null in a browser</param>
-    /// <param name="settingsMenu">Menu with a single button, to go back</param>
+    /// <param name="settingsMenu">Menu without any button of its own</param>
     /// <param name="skinSelector">Chooses the character</param>
+    /// <param name="scene">Background, already loaded</param>
+    /// <param name="title">Name of the game</param>
     /// <param name="message">Message to show first, empty if there is none</param>
     /// <param name="address">Address already known, given by the link of the web version</param>
     public LauncherScreen(IDisplayService display, INicknameService nickname, IClientService client, IServerService? server,
-        IDiscoveryService? discovery, SettingsMenu settingsMenu, SkinSelector skinSelector, string message, string address)
+        IDiscoveryService? discovery, SettingsMenu settingsMenu, SkinSelector skinSelector, LauncherScene scene, TitleSign title,
+        string message, string address)
     {
         _display = display;
-        _nickname = nickname;
         _client = client;
         _server = server;
         _search = discovery?.StartSearch();
-        _tabs = IsWeb ? _allTabs.Where(tab => tab.Page != LauncherPage.Host).ToArray() : _allTabs;
         _localAddress = IsWeb ? null : NetworkHelper.GetLocalAddress();
         _settingsMenu = settingsMenu;
         _skinSelector = skinSelector;
+        _scene = scene;
+        _title = title;
         _error = message;
         _address.Text = address;
+        _serverName = new TextField($"Partie de {nickname.Nickname}", NetworkSettings.MAX_SERVER_NAME_LENGTH, _hostColor, character => character is >= ' ' and <= '}');
+
+        List<(LauncherPage Page, string Text, Color Color)> items = new()
+        {
+            (LauncherPage.Play, "Jouer", _playColor), (LauncherPage.Skin, "Personnage", _skinColor), (LauncherPage.Settings, "Paramètres", _settingsColor)
+        };
+        if (!IsWeb) items.Insert(1, (LauncherPage.Host, "Héberger", _hostColor));
+        _pages = items.Select(item => item.Page).ToArray();
+        IEnumerable<(string, Color)> texts = items.Select(item => (item.Text, item.Color));
+        if (display.HasWindow) texts = texts.Append(("Quitter", UiColors.Text));
+        _menu = new SideMenu(texts.ToArray());
     }
 
     /// <summary>True in a browser, which can neither host a game nor find one by itself</summary>
@@ -84,47 +105,75 @@ public class LauncherScreen : IScreen
     {
         if (_display.IsCloseRequested) return NextScreen.Quit;
         _display.Update();
-        if (IsKeyPressed(KeyboardKey.Escape) && !_settingsMenu.IsWaitingForKey)
-        {
-            if (_currentPage == LauncherPage.Settings) CloseSettings();
-            else if (_currentPage == LauncherPage.Skin) _currentPage = LauncherPage.Play;
-            else return NextScreen.Quit;
-        }
 
+        if (_connection == null) ReadMenu();
+        if (_result != null) return _result;
+
+        MouseCursor cursor = MouseCursor.Default;
+        BeginDrawing();
+        DrawBackground();
         if (_connection != null)
             WaitForConnection();
-        else if (_currentPage == LauncherPage.Host)
-            Host();
-        else if (_currentPage == LauncherPage.Settings)
-            Settings();
-        else if (_currentPage == LauncherPage.Skin)
-            Skin();
-        else if (IsWeb)
-            PlayWeb();
         else
-            Play();
+            cursor = DrawPage();
+        EndDrawing();
+        // The settings already choose the cursor when the mouse is over them
+        if (_currentPage != LauncherPage.Settings || cursor != MouseCursor.Default) SetMouseCursor(cursor);
         return _result;
     }
 
     /// <inheritdoc />
     public void Unload()
     {
+        if (_currentPage == LauncherPage.Settings) _settingsMenu.Close();
         _search?.Dispose();
-        _skinSelector.Unload();
         SetMouseCursor(MouseCursor.Default);
     }
 
-    private void Join(string host, int port)
+    private void ReadMenu()
+    {
+        _menu.Current = Array.IndexOf(_pages, _currentPage);
+        int item = _menu.ClickedItem;
+        if (!_settingsMenu.IsWaitingForKey)
+        {
+            if (IsKeyPressed(KeyboardKey.Up)) item = Math.Max(_menu.Current - 1, 0);
+            if (IsKeyPressed(KeyboardKey.Down)) item = Math.Min(_menu.Current + 1, _pages.Length - 1);
+            if (IsKeyPressed(KeyboardKey.Escape))
+            {
+                if (_currentPage is LauncherPage.Settings or LauncherPage.Skin) item = 0;
+                else _result = NextScreen.Quit;
+            }
+        }
+        if (item < 0) return;
+        if (item == _pages.Length) _result = NextScreen.Quit;
+        else OpenPage(_pages[item]);
+    }
+
+    private void OpenPage(LauncherPage page)
+    {
+        if (page == _currentPage) return;
+        if (_currentPage == LauncherPage.Settings) _settingsMenu.Close();
+        _currentPage = page;
+        _menu.Current = Array.IndexOf(_pages, page);
+        _error = "";
+        _isLinkCopied = false;
+    }
+
+    private void Join(string host)
     {
         _error = "";
         _connectionHost = host;
-        _connection = _client.Connect(host, port);
+        _connection = _client.Connect(host, NetworkSettings.GAME_PORT);
     }
 
     /// <summary>The connection runs in the background, so the window never freezes</summary>
     private void WaitForConnection()
     {
-        FullScreenMessage.Draw($"Connexion à {_connectionHost}...", Color.RayWhite, Color.Gray);
+        float unit = UiLayout.Unit;
+        Rectangle panel = UiLayout.Panel;
+        UiLayout.DrawCutRectangle(panel, 3 * unit, UiColors.Panel);
+        string text = $"Connexion à {_connectionHost}...";
+        UiText.DrawCentered(text, panel, UiText.Fit(text, HEADING_SIZE * unit, panel.Width - 6 * unit), UiColors.Text);
         if (!_connection!.IsCompleted) return;
 
         if (_connection.Result) _result = NextScreen.Game;
@@ -132,294 +181,196 @@ public class LauncherScreen : IScreen
         _connection = null;
     }
 
-    /// <summary>
-    ///     Draws the buttons at the top, and changes page when one is clicked
-    /// </summary>
-    private void TopButtons()
-    {
-        float x = (GetScreenWidth() - _tabs.Sum(tab => CalculateButtonWidth(tab.Text))) / 2;
-        MouseCursor cursor = MouseCursor.Default;
-        LauncherPage page = _currentPage;
-        foreach ((LauncherPage tabPage, string text) in _tabs)
-        {
-            Rectangle button = new(x, 0, CalculateButtonWidth(text), WidgetLayout.TopMenuHeight);
-            x += button.Width;
-            DrawButton(button, tabPage == _currentPage ? Color.Red : Color.Gray, text);
-            if (!CheckCollisionPointRec(GetMousePosition(), button)) continue;
-            cursor = MouseCursor.PointingHand;
-            if (IsMouseButtonPressed(MouseButton.Left)) page = tabPage;
-        }
-        SetMouseCursor(cursor);
+    #region Drawing
 
-        if (_currentPage == LauncherPage.Settings && page != LauncherPage.Settings) CloseSettings();
-        _currentPage = page;
+    /// <summary>The scene, the title and the menu, which are the same on every page</summary>
+    private void DrawBackground()
+    {
+        float unit = UiLayout.Unit;
+        bool isSkinPage = _currentPage == LauncherPage.Skin;
+        Rectangle panel = _currentPage == LauncherPage.Settings ? UiLayout.WidePanel : UiLayout.Panel;
+        Rectangle stage = isSkinPage ? UiLayout.Stage : UiLayout.RightOf(panel);
+        if (stage.Width < MIN_STAGE_WIDTH * unit) stage.X += MIN_STAGE_WIDTH * unit; // no space: the character leaves the window
+        _scene.Draw(stage, isSkinPage);
+
+        // The menu must be readable over any wall
+        DrawRectangleGradientH(0, 0, (int)(56 * unit), GetScreenHeight(), UiColors.Panel, ColorAlpha(UiColors.Panel, 0));
+        _title.Draw(UiLayout.Margin, UiLayout.Margin, 8 * unit);
+        _menu.Draw();
+        if (!_display.HasWindow) return;
+        float size = SMALL_SIZE * unit;
+        UiText.Draw("F11 : plein écran ou fenêtre", UiLayout.Margin, GetScreenHeight() - UiLayout.Margin - size, size, UiColors.Dim);
     }
 
-    private void Settings()
+    /// <returns>Cursor to show</returns>
+    private MouseCursor DrawPage()
     {
-        BeginDrawing();
-        ClearBackground(Color.RayWhite);
-        TopButtons();
-        if (_currentPage == LauncherPage.Settings)
+        bool isClickable = _currentPage switch
         {
-            _settingsMenu.Draw();
-            if (_settingsMenu.ClickedButton == 0) CloseSettings();
-        }
-        EndDrawing();
+            LauncherPage.Host => DrawHost(),
+            LauncherPage.Settings => DrawSettings(),
+            LauncherPage.Skin => DrawSkin(),
+            _ => IsWeb ? DrawPlayWeb() : DrawPlay()
+        };
+        return isClickable || _menu.CheckCollision(GetMousePosition()) ? MouseCursor.PointingHand : MouseCursor.Default;
     }
 
-    /// <summary>
-    ///     Shows the "Personnage" (character) page
-    /// </summary>
-    private void Skin()
+    private bool DrawSettings()
     {
-        BeginDrawing();
-        ClearBackground(Color.Black);
+        _settingsMenu.Area = UiLayout.WidePanel;
+        _settingsMenu.Draw();
+        return false;
+    }
+
+    private bool DrawSkin()
+    {
         _skinSelector.Draw();
-        TopButtons();
-        if (_skinSelector.CheckCollision(GetMousePosition())) SetMouseCursor(MouseCursor.PointingHand);
-        EndDrawing();
+        return _skinSelector.CheckCollision(GetMousePosition());
     }
 
-    private void CloseSettings()
+    /// <summary>Shows the games of the network</summary>
+    private bool DrawPlay()
     {
-        _settingsMenu.Close();
-        _currentPage = LauncherPage.Play;
-    }
-
-    /// <summary>
-    ///     Shows the "Jouer" (play) page
-    /// </summary>
-    private void Play()
-    {
-        BeginDrawing();
-        ClearBackground(Color.RayWhite);
-        TopButtons();
-
-        MouseCursor mouseCursor = MouseCursor.Default;
+        float unit = UiLayout.Unit;
+        Rectangle content = DrawPanel("Parties sur le réseau");
+        Rectangle direct = new(content.X, content.Y + content.Height - 8 * unit, content.Width, 8 * unit);
+        bool isClickable = DrawAddress(direct);
+        UiText.Draw("Ou entrez l'adresse du PC hôte", content.X, direct.Y - 4.5f * unit, TEXT_SIZE * unit, UiColors.Dim);
 
         DtoFoundServer[] servers = _search!.Servers;
-        for (int i = 0; i < Math.Min(servers.Length, MAX_SERVERS_SHOWN); i++)
-        {
-            ServerRow row = new(servers[i], i);
-            row.Draw();
-
-            if (row.CheckCollision(GetMousePosition()))
-            {
-                mouseCursor = MouseCursor.PointingHand;
-                if (IsMouseButtonPressed(MouseButton.Left))
-                    Join(servers[i].Ip, servers[i].Port);
-            }
-        }
-
         if (servers.Length == 0)
         {
-            string text = "Recherche de parties sur le réseau" + new string('.', (int)(GetTime() * 2) % 4);
-            DrawText(text, (GetScreenWidth() - MeasureText(text, WidgetLayout.FontSize)) / 2, GetScreenHeight() / 3, WidgetLayout.FontSize, Color.Gray);
+            string dots = new('.', (int)(GetTime() * 2) % 4);
+            UiText.Draw("Recherche" + dots, content.X, content.Y, TEXT_SIZE * unit, UiColors.Text);
+            UiText.Draw("Les parties du réseau apparaissent ici.", content.X, content.Y + 5 * unit, SMALL_SIZE * unit, UiColors.Dim);
+            return isClickable;
         }
-        DrawError();
-        DrawHelp();
-        _directJoin.Area = new Rectangle(GetScreenWidth() * 0.24f, GetScreenHeight() * 0.86f, GetScreenWidth() * 0.47f, GetScreenHeight() * 0.1f);
-        _directJoin.Draw();
-        if (_directJoin.CheckCollision(GetMousePosition()))
+
+        // The mouse wheel goes through the list when it is too long
+        int shown = Math.Max(1, (int)((direct.Y - 6 * unit - content.Y) / (ROW_STEP * unit)));
+        _firstServer = Math.Clamp(_firstServer - (int)GetMouseWheelMove(), 0, Math.Max(0, servers.Length - shown));
+        for (int i = 0; i < Math.Min(shown, servers.Length); i++)
         {
-            int key = GetCharPressed();
-            SetMouseCursor(MouseCursor.IBeam);
-
-            _directJoin.DrawBorder(1);
-
-            if (key > 0)
-                _directJoin.AddChar((char)key);
-
-            if (IsKeyPressed(KeyboardKey.Backspace))
-                _directJoin.RemoveChar();
-
-            if (IsKeyPressed(KeyboardKey.Enter))
-                Join(_directJoin.Text.Trim(), NetworkSettings.GAME_PORT);
+            DtoFoundServer server = servers[_firstServer + i];
+            ServerRow row = new(server, new Rectangle(content.X, content.Y + i * ROW_STEP * unit, content.Width, ROW_HEIGHT * unit), _playColor);
+            row.Draw();
+            if (!row.CheckCollision(GetMousePosition())) continue;
+            isClickable = true;
+            if (IsMouseButtonPressed(MouseButton.Left)) Join(server.Ip);
         }
-        SetMouseCursor(mouseCursor);
-        EndDrawing();
+        return isClickable;
     }
 
-    /// <summary>
-    ///     Shows the "Jouer" (play) page of the web version
-    /// </summary>
-    private void PlayWeb()
+    /// <summary>In a browser, the address of the host must be typed</summary>
+    private bool DrawPlayWeb()
     {
-        int width = GetScreenWidth() / 2, height = GetScreenHeight() / 10;
-        float x = (GetScreenWidth() - width) / 2f, y = GetScreenHeight() * 0.38f;
-        _address.Area = new Rectangle(x, y, width, height);
-        _join.Area = new Rectangle(x, y + height * 1.3f, width, height);
+        float unit = UiLayout.Unit;
+        Rectangle content = DrawPanel("Rejoindre une partie");
+        UiText.Draw("Entrez l'adresse du PC hôte.", content.X, content.Y, TEXT_SIZE * unit, UiColors.Text);
+        _address.IsActive = true; // always, there is only one field
+        bool isClickable = DrawAddress(new Rectangle(content.X, content.Y + 6 * unit, content.Width, 8 * unit));
+        DrawLines(content.X, content.Y + 19 * unit, content.Width, "Acceptez l'accès au réseau local si le", "navigateur le demande : la partie est", "sur un PC du même réseau.");
+        return isClickable;
+    }
 
-        _address.CheckCollision(_address.Area.Position + _address.Area.Size / 2); // always active, there is only one field
-        for (int key = GetCharPressed(); key > 0; key = GetCharPressed()) _address.AddChar((char)key);
-        if (IsKeyPressed(KeyboardKey.Backspace) || IsKeyPressedRepeat(KeyboardKey.Backspace)) _address.RemoveChar();
-        bool hovered = _join.CheckCollision(GetMousePosition());
-
-        BeginDrawing();
-        ClearBackground(Color.RayWhite);
-        TopButtons();
-        if (hovered) SetMouseCursor(MouseCursor.PointingHand);
-        DrawCentered("Adresse IP du PC qui héberge la partie", 0.27f, WidgetLayout.FontSize * 5 / 4, Color.Black);
+    /// <summary>Field and button to join a game with its address</summary>
+    private bool DrawAddress(Rectangle area)
+    {
+        float unit = UiLayout.Unit, buttonWidth = 20 * unit;
+        _address.Area = area with { Width = area.Width - buttonWidth - 2 * unit };
+        _join.Area = area with { X = area.X + area.Width - buttonWidth, Width = buttonWidth };
+        if (IsMouseButtonPressed(MouseButton.Left)) _address.IsActive = _address.CheckCollision(GetMousePosition());
+        _address.ReadKeyboard();
         _address.Draw();
-        _address.DrawBorder(1);
         _join.Draw();
-        DrawCentered("Le navigateur demande l'accès au réseau local : acceptez-le", 0.68f, WidgetLayout.FontSize, Color.Gray);
-        DrawError();
-        EndDrawing();
 
-        bool asked = (hovered && IsMouseButtonPressed(MouseButton.Left)) || IsKeyPressed(KeyboardKey.Enter);
-        if (asked && _address.Text.Trim().Length > 0) Join(_address.Text.Trim(), NetworkSettings.GAME_PORT);
+        string address = _address.Text;
+        if (_join.IsClicked && address.Length == 0) _error = "Entrez une adresse, comme 192.168.1.20";
+        else if (address.Length > 0 && (_join.IsClicked || (_address.IsActive && IsKeyPressed(KeyboardKey.Enter)))) Join(address);
+        return _join.CheckCollision(GetMousePosition());
     }
 
-    private static void DrawCentered(string text, float y, int fontSize, Color color)
+    /// <summary>Opens a game on this PC</summary>
+    private bool DrawHost()
     {
-        DrawText(text, (GetScreenWidth() - MeasureText(text, fontSize)) / 2, (int)(GetScreenHeight() * y), fontSize, color);
+        Rectangle content = DrawPanel("Héberger une partie");
+        float unit = UiLayout.Unit, x = content.X, y = content.Y;
+
+        UiText.Draw("Nom de la partie", x, y, TEXT_SIZE * unit, UiColors.Dim);
+        _serverName.IsActive = true; // always, there is only one field
+        _serverName.Area = new Rectangle(x, y + 4.5f * unit, content.Width, 8 * unit);
+        _serverName.ReadKeyboard();
+        _serverName.Draw();
+
+        _serverOnly.Area = new Rectangle(x, y + 15.5f * unit, content.Width, 4 * unit);
+        _serverOnly.ReadMouse();
+        _serverOnly.Draw();
+        DrawLines(x + 6 * unit, y + 20.3f * unit, content.Width - 6 * unit, "Le jeu se ferme, le serveur continue.");
+        _host.Area = new Rectangle(x, y + 25 * unit, 26 * unit, 8 * unit);
+        _host.Draw();
+
+        DrawWebLink(content with { Y = y + 36.5f * unit });
+        if (_host.IsClicked || IsKeyPressed(KeyboardKey.Enter)) Host();
+        Vector2 mouse = GetMousePosition();
+        return _host.CheckCollision(mouse) || _serverOnly.CheckCollision(mouse) || (_localAddress != null && _copyLink.CheckCollision(mouse));
     }
 
-    /// <summary>
-    ///     Shows the "Heberger" (host) page
-    /// </summary>
     private void Host()
     {
-        Rectangle textBox = new(GetScreenWidth() * 0.11f, GetScreenHeight() * 0.5f - 25, GetScreenWidth() * 0.78f, 50);
-        Rectangle serverOnlyRec = new(50, GetScreenHeight() - 100, 50, 50);
-        int framesCounter = 0;
-        int key = GetCharPressed();
-
-        if (key >= 32 && key <= 125 && _serverName.Count() < NetworkSettings.MAX_SERVER_NAME_LENGTH)
-            _serverName += (char)key; // Add a character
-
-        if (IsKeyPressed(KeyboardKey.Backspace))
-            if (_serverName.Count() > 0)
-                _serverName = _serverName.Substring(0, _serverName.Count() - 1); // Remove the last character
-
-        framesCounter++;
-
-        BeginDrawing();
-        ClearBackground(Color.RayWhite);
-
-        TopButtons();
-        DrawError();
-        DrawHelp();
-
-        DrawText(
-            "ENTREZ LE NOM DU SERVEUR",
-            GetScreenWidth() / 2 - MeasureText("ENTREZ LE NOM DU SERVEUR", 20) / 2,
-            GetScreenHeight() / 2 - 100 / 2,
-            20,
-            Color.Gray
-        );
-
-        DrawRectangleRec(textBox, Color.LightGray);
-        DrawRectangleLines((int)textBox.X, (int)textBox.Y, (int)textBox.Width, (int)textBox.Height, Color.Red);
-
-        DrawText(_serverName, (int)textBox.X + 5, (int)textBox.Y + 8, 40, Color.Maroon);
-
-        DrawText(
-            $"CARACTÈRES ENTRÉS : {_serverName.Count()}/{NetworkSettings.MAX_SERVER_NAME_LENGTH}",
-            GetScreenWidth() / 2 - MeasureText($"CARACTÈRES ENTRÉS : {_serverName.Count()}/{NetworkSettings.MAX_SERVER_NAME_LENGTH}", 20) / 2,
-            GetScreenHeight() / 2 - 20 / 2 + 50,
-            20,
-            Color.DarkGray
-        );
-
-        if (_serverName.Count() < NetworkSettings.MAX_SERVER_NAME_LENGTH)
+        string name = string.IsNullOrWhiteSpace(_serverName.Text) ? _serverName.Placeholder : _serverName.Text;
+        try
         {
-            if (framesCounter / 20 % 2 == 0)
-                DrawText("_", (int)textBox.X + 8 + MeasureText(_serverName, 40), (int)textBox.Y + 12, 40, Color.Maroon);
+            _server!.Start(NetworkSettings.GAME_PORT, name);
         }
-        else
+        catch (SocketException)
         {
-            DrawText("Appuyez sur RETOUR pour supprimer des caractères...",
-                GetScreenWidth() / 2 - MeasureText("Appuyez sur RETOUR pour supprimer des caractères...", 20) / 2,
-                GetScreenHeight() / 2 - 300, 20, Color.Gray);
+            _error = "Une partie est déjà ouverte sur ce PC";
+            return;
         }
 
-        DrawWebLink();
-
-        // Server only
-        if (_serverOnly)
-            DrawRectangleRec(serverOnlyRec, Color.Blue);
-        DrawRectangleLines((int)serverOnlyRec.X, (int)serverOnlyRec.Y, (int)serverOnlyRec.Width, (int)serverOnlyRec.Height, Color.Black);
-        DrawText("Server Only",(int)(serverOnlyRec.X+ serverOnlyRec.Width + 10), (int)(serverOnlyRec.Y), 40, Color.Red);
-
-        EndDrawing();
-
-        if (CheckCollisionPointRec(GetMousePosition(),serverOnlyRec) && IsMouseButtonPressed(MouseButton.Left))
-            _serverOnly = !_serverOnly;
-
-        if (IsKeyPressed(KeyboardKey.Enter))
-        {
-            string name = string.IsNullOrWhiteSpace(_serverName) ? $"Partie de {_nickname.Nickname}" : _serverName;
-            try
-            {
-                _server!.Start(NetworkSettings.GAME_PORT, name);
-            }
-            catch (SocketException)
-            {
-                _error = "Impossible d'héberger : une partie est déjà ouverte sur ce PC";
-                return;
-            }
-
-            if (_serverOnly) _result = NextScreen.ServerOnly;
-            else Join("127.0.0.1", NetworkSettings.GAME_PORT);
-        }
+        if (_serverOnly.IsChecked) _result = NextScreen.ServerOnly;
+        else Join("127.0.0.1");
     }
 
     /// <summary>The host gives this link to the players without the game: it already contains the address of this PC</summary>
-    private void DrawWebLink()
+    private void DrawWebLink(Rectangle area)
     {
         if (_localAddress == null) return;
-        int height = WidgetLayout.TopMenuHeight, width = MeasureText(COPY_LINK, WidgetLayout.FontSize) + 2 * WidgetLayout.FontSize;
-        _copyLink.Area = new Rectangle((GetScreenWidth() - width) / 2, GetScreenHeight() * 0.66f, width, height);
-        bool hovered = _copyLink.CheckCollision(GetMousePosition());
-        if (hovered) SetMouseCursor(MouseCursor.PointingHand);
+        float unit = UiLayout.Unit;
+        UiText.Draw($"Adresse de ce PC : {_localAddress}", area.X, area.Y, TEXT_SIZE * unit, UiColors.Text);
+        string help = _isLinkCopied ? "Lien copié. À ouvrir dans Chrome ou Edge." : "Le lien permet de jouer dans un navigateur.";
+        UiText.Draw(help, area.X, area.Y + 4 * unit, UiText.Fit(help, SMALL_SIZE * unit, area.Width), _isLinkCopied ? _hostColor : UiColors.Dim);
+
+        _copyLink.Area = new Rectangle(area.X, area.Y + 7.6f * unit, 26 * unit, 7 * unit);
         _copyLink.Draw();
-        DrawCentered($"Adresse de ce PC : {_localAddress}", 0.61f, WidgetLayout.FontSize, Color.DarkGray);
-        if (_isLinkCopied) DrawCentered("Lien copié : ouvrez-le dans Chrome ou Edge, sur le même réseau", 0.745f, WidgetLayout.FontSize, Color.DarkGray);
-        if (!hovered || !IsMouseButtonPressed(MouseButton.Left)) return;
+        if (!_copyLink.IsClicked) return;
         SetClipboardText($"{NetworkSettings.WEB_URL}?join={_localAddress}");
         _isLinkCopied = true;
     }
 
-    private void DrawHelp()
+    /// <summary>Draws the panel of a page, with the error if there is one</summary>
+    /// <returns>Where the content of the page goes</returns>
+    private Rectangle DrawPanel(string heading)
     {
-        const string HELP = "Échap : quitter   F11 : fenêtre";
-        int size = WidgetLayout.FontSize / 2;
-        DrawText(HELP, GetScreenWidth() - MeasureText(HELP, size) - size, GetScreenHeight() - 2 * size, size, Color.Gray);
+        float unit = UiLayout.Unit, padding = 4 * unit;
+        Rectangle panel = UiLayout.Panel;
+        UiLayout.DrawCutRectangle(panel, 3 * unit, UiColors.Panel);
+        UiText.Draw(heading, panel.X + padding, panel.Y + padding, HEADING_SIZE * unit, UiColors.Text);
+
+        Rectangle content = new(panel.X + padding, panel.Y + 13 * unit, panel.Width - 2 * padding, panel.Height - 21 * unit);
+        UiText.Draw(_error, content.X, panel.Y + panel.Height - 5.8f * unit, UiText.Fit(_error, TEXT_SIZE * unit, content.Width), UiColors.Error);
+        return content;
     }
 
-    private void DrawError()
+    private static void DrawLines(float x, float y, float width, params string[] lines)
     {
-        DrawText(_error, (GetScreenWidth() - MeasureText(_error, WidgetLayout.FontSize)) / 2, GetScreenHeight() * 3 / 4, WidgetLayout.FontSize, Color.Red);
+        float unit = UiLayout.Unit;
+        foreach (string line in lines)
+        {
+            UiText.Draw(line, x, y, UiText.Fit(line, SMALL_SIZE * unit, width), UiColors.Dim);
+            y += 3.6f * unit;
+        }
     }
 
-    /// <summary>
-    ///     Draws a button with a text
-    /// </summary>
-    /// <param name="button">Rectangle of the button</param>
-    /// <param name="color">Colour of the button</param>
-    /// <param name="text">Text of the button</param>
-    private void DrawButton(Rectangle button, Color color, string text)
-    {
-        DrawRectangleRec(button, color);
-        DrawText(
-            text,
-            (int)(button.X + button.Width / 2 - MeasureText(text, WidgetLayout.FontSize) / 2),
-            (int)(button.Y + button.Height / 2 - WidgetLayout.FontSize / 2),
-            WidgetLayout.FontSize,
-            Color.Black
-        );
-    }
-
-    /// <summary>
-    ///     Computes the width of the button from its text
-    /// </summary>
-    /// <param name="text">Text of the button</param>
-    /// <returns>Width of the button</returns>
-    private float CalculateButtonWidth(string text)
-    {
-        return MeasureText(text, WidgetLayout.FontSize) + 2 * WidgetLayout.FontSize;
-    }
+    #endregion
 }

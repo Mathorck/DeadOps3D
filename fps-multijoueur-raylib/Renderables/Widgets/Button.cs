@@ -1,44 +1,50 @@
 namespace DeadOpsArcade3D.Renderables.Widgets;
 
 using System.Numerics;
+using DeadOpsArcade3D.Graphics;
 using DeadOpsArcade3D.Interfaces;
 using static Raylib_cs.Raylib;
 
 /// <summary>A button with a text</summary>
 public class Button : IWidget
 {
+    private const float TEXT_SIZE = 3.4f; // in units of the layout
+    private const float CUT = 1.6f;
+
     private readonly string _text;
-    private readonly Color _color, _activeColor, _textColor;
-    private bool _isActive;
+    private readonly Color? _color;
 
     /// <summary>Creates a button. Set its area before drawing it</summary>
     /// <param name="text">Text of the button</param>
-    /// <param name="color">Background colour</param>
-    /// <param name="activeColor">Background colour under the mouse</param>
-    /// <param name="textColor">Text colour</param>
-    public Button(string text, Color color, Color activeColor, Color textColor)
+    /// <param name="color">Bright colour for the main button of a page, null for an ordinary button</param>
+    public Button(string text, Color? color = null)
     {
         _text = text;
         _color = color;
-        _activeColor = activeColor;
-        _textColor = textColor;
     }
 
     /// <summary>Position and size of the button</summary>
     public Rectangle Area { get; set; }
 
+    /// <summary>True during the frame in which the player clicks on the button</summary>
+    public bool IsClicked => IsMouseButtonPressed(MouseButton.Left) && CheckCollision(GetMousePosition());
+
     /// <inheritdoc />
     public bool CheckCollision(Vector2 mousePosition)
     {
-        return _isActive = CheckCollisionPointRec(mousePosition, Area);
+        return CheckCollisionPointRec(mousePosition, Area);
     }
 
     /// <inheritdoc />
     public void Draw()
     {
-        int fontSize = WidgetLayout.FontSize;
-        DrawRectangleRec(Area, _isActive ? _activeColor : _color);
-        DrawText(_text, (int)(Area.X + Area.Width / 2 - MeasureText(_text, fontSize) / 2),
-            (int)(Area.Y + Area.Height / 2 - fontSize / 2), fontSize, _textColor);
+        bool hovered = CheckCollision(GetMousePosition());
+        Color color = _color is { } bright
+            ? hovered ? ColorBrightness(bright, 0.35f) : bright
+            : hovered ? UiColors.WidgetHover : UiColors.Widget;
+        UiLayout.DrawCutRectangle(Area, CUT * UiLayout.Unit, color);
+
+        float size = UiText.Fit(_text, TEXT_SIZE * UiLayout.Unit, Area.Width - 3 * UiLayout.Unit);
+        UiText.DrawCentered(_text, Area, size, _color == null ? UiColors.Text : UiColors.Dark);
     }
 }
