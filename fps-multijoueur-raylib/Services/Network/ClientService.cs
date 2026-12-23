@@ -31,7 +31,7 @@ public class ClientService : ClientServiceBase
             NetworkStream stream = client.GetStream();
             server = (IPEndPoint)client.Client.RemoteEndPoint!;
             await stream.WriteAsync(Encoding.UTF8.GetBytes(NetworkSettings.PcGreeting + "\n"), timeout.Token);
-            Open(message => stream.WriteAsync(Encoding.UTF8.GetBytes(message + "\n")).AsTask(), client.Dispose);
+            Open(message => stream.WriteAsync(message.ToLine()).AsTask(), client.Dispose);
         }
         catch (Exception e)
         {
@@ -60,11 +60,11 @@ public class ClientService : ClientServiceBase
     }
 
     /// <inheritdoc />
-    protected override void SendDatagram(string message)
+    protected override void SendDatagram(ReadOnlySpan<byte> datagram)
     {
         try
         {
-            _udp?.Send(Encoding.UTF8.GetBytes(message));
+            _udp?.Send(datagram);
         }
         catch (Exception e) when (e is SocketException or ObjectDisposedException)
         {
@@ -96,7 +96,7 @@ public class ClientService : ClientServiceBase
         {
             using StreamReader input = new(client.GetStream(), Encoding.UTF8);
             while (input.ReadLine() is { } line && _client == client)
-                Receive(line, false);
+                Receive(Message.FromLine(line));
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException)
         {
@@ -115,7 +115,7 @@ public class ClientService : ClientServiceBase
         while (_udp == udp)
             try
             {
-                Receive(Encoding.UTF8.GetString(buffer, 0, udp.Receive(buffer)), true);
+                ReceiveDatagram(buffer.AsSpan(0, udp.Receive(buffer)));
             }
             catch (SocketException)
             {

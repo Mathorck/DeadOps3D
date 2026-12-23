@@ -7,34 +7,19 @@ using DeadOpsArcade3D.Models.Dtos;
 using DeadOpsArcade3D.Models.Enums;
 
 /// <summary>
-///     Text of the messages of the server, the same for PC and web players:
-///     W,id,token: answer to J, with the number of the player and the secret of its datagrams
+///     Text of the events of the server, the same for PC and web players. The movements are not text, see MovementFormat:
+///     W,id,token: answer to J, with the number of the player and the secret of its datagrams (hexadecimal)
 ///     P,id,nickname,skin,kills,deaths: another player is in the game
 ///     L,id: another player has left
 ///     F,id,x,y,z,dx,dy,dz: another player has fired
 ///     K,killerId,victimId,kills,deaths: kills of the killer, deaths of the victim
-///     S,seq;id,x,y,z,dx,dy,dz,anim,frame,feet;id,...: states of the other players, by TCP or by UDP
 /// </summary>
 internal static class ServerMessage
 {
-    /// <summary>Start of a snapshot. The states come after it, each one written by State</summary>
-    public static string Snapshot(int sequence)
-    {
-        return $"S,{sequence};";
-    }
-
-    /// <summary>State of a player in a snapshot</summary>
-    /// <param name="id">Number of the player</param>
-    /// <param name="fields">Position, direction, animation, frame and feet, as sent by this player</param>
-    public static string State(int id, ReadOnlySpan<string> fields)
-    {
-        return $"{id},{string.Join(',', fields)};";
-    }
-
     /// <summary>Accepts a player</summary>
-    public static string Welcome(int id, string token)
+    public static string Welcome(int id, ulong token)
     {
-        return $"W,{id},{token}";
+        return $"W,{id},{token:X16}";
     }
 
     /// <summary>Describes a player to another one</summary>
@@ -68,12 +53,11 @@ internal static class ServerMessage
     public static IServerMessage? Read(string message)
     {
         string[] p = message.Split(',');
-        if (p[0] == "S") return ReadSnapshot(message);
         if (p.Length < 2 || !int.TryParse(p[1], out int id)) return null;
         switch (p[0], p.Length)
         {
-            case ("W", 3):
-                return new DtoWelcome(id, p[2]);
+            case ("W", 3) when ulong.TryParse(p[2], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong token):
+                return new DtoWelcome(id, token);
             case ("P", 6) when int.TryParse(p[3], out int skin) && int.TryParse(p[4], out int kills) && int.TryParse(p[5], out int deaths):
                 return new DtoPlayerJoined(id, p[2], Enum.IsDefined((PlayerSkin)skin) ? (PlayerSkin)skin : PlayerSkin.Robot, kills, deaths);
             case ("L", 2):
@@ -85,22 +69,6 @@ internal static class ServerMessage
             default:
                 return null;
         }
-    }
-
-    private static DtoSnapshot? ReadSnapshot(string message)
-    {
-        string[] parts = message.Split(';', StringSplitOptions.RemoveEmptyEntries);
-        if (!int.TryParse(parts[0].AsSpan(Math.Min(2, parts[0].Length)), out int sequence)) return null;
-
-        List<DtoPlayerState> states = new(parts.Length);
-        foreach (string part in parts.Skip(1))
-        {
-            string[] p = part.Split(',');
-            if (p.Length != 10 || !int.TryParse(p[0], out int id) || !TryReadVectors(p.AsSpan(1), out Vector3 position, out Vector3 direction) ||
-                !int.TryParse(p[7], out int animation) || !int.TryParse(p[8], out int frame) || !TryRead(p[9], out float feet)) continue;
-            states.Add(new DtoPlayerState(id, position, direction, (AnimationState)animation, frame, feet));
-        }
-        return new DtoSnapshot(sequence, states.ToArray());
     }
 
     /// <summary>Reads a position, then a direction whose length becomes 1</summary>

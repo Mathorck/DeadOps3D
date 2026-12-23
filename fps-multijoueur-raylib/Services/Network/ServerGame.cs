@@ -2,7 +2,6 @@ namespace DeadOpsArcade3D.Services.Network;
 
 using System.Net;
 using System.Net.Sockets;
-using System.Text;
 using DeadOpsArcade3D.Services.Settings;
 
 /// <summary>What the server knows: the players and their scores. Can be used from any thread</summary>
@@ -10,12 +9,10 @@ internal sealed class ServerGame
 {
     private const int DATAGRAM_TIMEOUT_MS = 1000;
 
-    // A bigger datagram would be cut by the network, and lost if a single piece is lost
-    private const int MAX_DATAGRAM_SIZE = 1200;
-
     private readonly Dictionary<int, ServerPlayer> _players = new(); // also the lock of everything in this class
-    private readonly Dictionary<string, ServerPlayer> _tokens = new();
-    private int _playerCounter;
+    private readonly Dictionary<ulong, ServerPlayer> _tokens = new();
+    private readonly byte[] _snapshot = new byte[MovementFormat.MAX_SNAPSHOT_SIZE]; // used again for each one
+    private int _lastId;
     private int _sequence;
 
     /// <summary>Number of connected players</summary>
@@ -32,7 +29,7 @@ internal sealed class ServerGame
     {
         lock (_players)
         {
-            ServerPlayer player = new(++_playerCounter, connection);
+            ServerPlayer player = new(NextId(), connection);
             _players[player.Id] = player;
             _tokens[player.Token] = player;
             return player;
@@ -51,9 +48,14 @@ internal sealed class ServerGame
     }
 
     /// <summary>Applies a message of the main connection of a player. What is not valid is ignored</summary>
-    public void Receive(ServerPlayer player, string message)
+    public void Receive(ServerPlayer player, Message message)
     {
-        if (ClientMessage.Split(message) is not { } fields) return;
+        if (message.Data != null)
+        {
+            lock (_players) ApplyMove(player, message.Data);
+            return;
+        }
+        if (ClientMessage.Split(message.Text!) is not { } fields) return;
         lock (_players)
         {
             switch (fields[0])
@@ -67,21 +69,17 @@ internal sealed class ServerGame
                 case ClientMessage.DEATH when player.HasJoined && fields.Length == 2 && int.TryParse(fields[1], out int killerId):
                     CountKill(killerId, player);
                     break;
-                case ClientMessage.STATE:
-                    ApplyState(player, fields);
-                    break;
             }
         }
     }
 
-    /// <summary>Applies a datagram: the token of a player, then its state</summary>
-    public void ReceiveDatagram(string message, IPEndPoint sender)
+    /// <summary>Applies a datagram: the token of a player, then its move</summary>
+    public void ReceiveDatagram(ReadOnlySpan<byte> datagram, IPEndPoint sender)
     {
-        int comma = message.IndexOf(',');
-        if (comma < 0 || ClientMessage.Split(message[(comma + 1)..]) is not { } fields) return;
+        if (!MovementFormat.TryReadToken(datagram, out ulong token)) return;
         lock (_players)
         {
-            if (!_tokens.TryGetValue(message[..comma], out ServerPlayer? player) || !ApplyState(player, fields)) return;
+            if (!_tokens.TryGetValue(token, out ServerPlayer? player) || !ApplyMove(player, datagram[MovementFormat.TOKEN_SIZE..])) return;
             player.Address = sender;
             player.LastDatagram = Environment.TickCount64;
         }
@@ -93,15 +91,14 @@ internal sealed class ServerGame
     {
         lock (_players)
         {
-            string start = ServerMessage.Snapshot(++_sequence);
+            _sequence++;
             long oldest = Environment.TickCount64 - DATAGRAM_TIMEOUT_MS;
             foreach (ServerPlayer player in _players.Values)
             {
-                IEnumerable<string> states = _players.Values.Where(other => other != player && other.State != null).Select(other => other.State!);
                 bool usesUdp = udp != null && player.Address != null && player.LastDatagram > oldest;
-                if (usesUdp) SendDatagrams(udp!, player.Address!, start, states);
                 // A player who is too slow skips this one. Also sent to those who are still loading, so they know that the server is there
-                if ((!usesUdp || !player.Hears) && player.Output.IsEmpty) player.Output.Add(start + string.Concat(states));
+                bool usesMain = (!usesUdp || !player.Hears) && player.Output.IsEmpty;
+                if (usesUdp || usesMain) SendSnapshot(player, usesUdp ? udp : null, usesMain);
             }
         }
     }
@@ -112,10 +109,10 @@ internal sealed class ServerGame
         player.Nickname = nickname.Length > NicknameService.MAX_LENGTH ? nickname[..NicknameService.MAX_LENGTH] : nickname;
         player.Skin = skin;
 
-        player.Output.Add(ServerMessage.Welcome(player.Id, player.Token));
+        player.Output.Add(new Message(ServerMessage.Welcome(player.Id, player.Token)));
         foreach (ServerPlayer other in _players.Values)
             if (other.HasJoined && other != player)
-                player.Output.Add(Describe(other));
+                player.Output.Add(new Message(Describe(other)));
         SendToOthers(player, Describe(player));
     }
 
@@ -124,21 +121,26 @@ internal sealed class ServerGame
         if (killerId == victim.Id || !_players.TryGetValue(killerId, out ServerPlayer? killer) || !killer.HasJoined) return;
         string message = ServerMessage.Kill(killer.Id, victim.Id, ++killer.Kills, ++victim.Deaths);
         SendToOthers(victim, message);
-        victim.Output.Add(message);
+        victim.Output.Add(new Message(message));
     }
 
-    /// <summary>S,seq,hears,x,y,z,dx,dy,dz,anim,frame,feet</summary>
-    /// <returns>False if this is not a valid state. An old one is valid, but changes nothing</returns>
-    private static bool ApplyState(ServerPlayer player, string[] fields)
+    /// <summary>The number must fit in a snapshot. It is used again after 65535 connections, except if its player is still there</summary>
+    private int NextId()
     {
-        const int FIRST = 3; // position of x
-        if (!player.HasJoined || fields.Length != 12 || fields[0] != ClientMessage.STATE || !int.TryParse(fields[1], out int sequence) ||
-            !ClientMessage.AreNumbers(fields.AsSpan(FIRST))) return false;
+        do _lastId = _lastId % MovementFormat.MAX_ID + 1;
+        while (_players.ContainsKey(_lastId));
+        return _lastId;
+    }
+
+    /// <returns>False if this is not a valid move. An old one is valid, but changes nothing</returns>
+    private static bool ApplyMove(ServerPlayer player, ReadOnlySpan<byte> move)
+    {
+        if (!player.HasJoined || !MovementFormat.TryReadMove(move, out int sequence, out bool hears, out ReadOnlySpan<byte> state)) return false;
         if (sequence <= player.Sequence) return true;
 
         player.Sequence = sequence;
-        player.Hears = fields[2] == "1";
-        player.State = ServerMessage.State(player.Id, fields.AsSpan(FIRST));
+        player.Hears = hears;
+        state.CopyTo(player.State);
         return true;
     }
 
@@ -146,7 +148,7 @@ internal sealed class ServerGame
     {
         foreach (ServerPlayer other in _players.Values)
             if (other.HasJoined && other != player)
-                other.Output.Add(message);
+                other.Output.Add(new Message(message));
     }
 
     private static string Describe(ServerPlayer player)
@@ -154,27 +156,29 @@ internal sealed class ServerGame
         return ServerMessage.Joined(player.Id, player.Nickname, player.Skin, player.Kills, player.Deaths);
     }
 
-    /// <summary>Several small datagrams rather than a big one: each contains different players</summary>
-    private static void SendDatagrams(UdpClient udp, IPEndPoint address, string start, IEnumerable<string> states)
+    /// <summary>Several small messages rather than a big one: each contains different players</summary>
+    private void SendSnapshot(ServerPlayer player, UdpClient? udp, bool usesMain)
     {
-        StringBuilder message = new(start);
-        foreach (string state in states)
+        int start = MovementFormat.WriteSnapshot(_snapshot, _sequence), size = start;
+        foreach (ServerPlayer other in _players.Values)
         {
-            if (message.Length > start.Length && message.Length + state.Length > MAX_DATAGRAM_SIZE)
+            if (other == player || other.Sequence == 0) continue;
+            if (size + MovementFormat.ENTRY_SIZE > _snapshot.Length)
             {
-                SendDatagram(udp, address, message.ToString());
-                message.Clear().Append(start);
+                Send(player, udp, usesMain, _snapshot.AsSpan(0, size));
+                size = start;
             }
-            message.Append(state);
+            size += MovementFormat.WriteEntry(_snapshot.AsSpan(size), other.Id, other.State);
         }
-        SendDatagram(udp, address, message.ToString());
+        Send(player, udp, usesMain, _snapshot.AsSpan(0, size));
     }
 
-    private static void SendDatagram(UdpClient udp, IPEndPoint address, string message)
+    private static void Send(ServerPlayer player, UdpClient? udp, bool usesMain, ReadOnlySpan<byte> snapshot)
     {
+        if (usesMain) player.Output.Add(new Message(snapshot.ToArray()));
         try
         {
-            udp.Send(Encoding.UTF8.GetBytes(message), address);
+            udp?.Send(snapshot, player.Address);
         }
         catch (SocketException)
         {

@@ -41,7 +41,7 @@ internal class WebConnection : Connection
     }
 
     /// <inheritdoc />
-    public override string? Read()
+    public override Message? Read()
     {
         int size = 0;
         while (true)
@@ -51,14 +51,17 @@ internal class WebConnection : Connection
             WebSocketReceiveResult result = _socket.ReceiveAsync(new ArraySegment<byte>(_buffer, size, _buffer.Length - size), CancellationToken.None).GetAwaiter().GetResult();
             if (result.MessageType == WebSocketMessageType.Close) return null;
             size += result.Count;
-            if (result.EndOfMessage) return Encoding.UTF8.GetString(_buffer, 0, size);
+            if (!result.EndOfMessage) continue;
+            return result.MessageType == WebSocketMessageType.Binary ? new Message(_buffer[..size]) : new Message(Encoding.UTF8.GetString(_buffer, 0, size));
         }
     }
 
     /// <inheritdoc />
-    public override Task Send(string message)
+    public override Task Send(Message message)
     {
-        return _socket.SendAsync(Encoding.UTF8.GetBytes(message), WebSocketMessageType.Text, true, CancellationToken.None);
+        return message.Data != null
+            ? _socket.SendAsync(message.Data, WebSocketMessageType.Binary, true, CancellationToken.None)
+            : _socket.SendAsync(Encoding.UTF8.GetBytes(message.Text!), WebSocketMessageType.Text, true, CancellationToken.None);
     }
 
     /// <inheritdoc />

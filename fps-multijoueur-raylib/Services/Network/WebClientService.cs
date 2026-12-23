@@ -34,7 +34,9 @@ public class WebClientService : ClientServiceBase
             return false;
         }
         LogHelper.Success("Connected to the server");
-        Open(message => socket.SendAsync(Encoding.UTF8.GetBytes(message), WebSocketMessageType.Text, true, CancellationToken.None), () => Close(socket));
+        Open(message => message.Data != null
+            ? socket.SendAsync(message.Data, WebSocketMessageType.Binary, true, CancellationToken.None)
+            : socket.SendAsync(Encoding.UTF8.GetBytes(message.Text!), WebSocketMessageType.Text, true, CancellationToken.None), () => Close(socket));
         _socket = socket;
         _ = ReceiveMessages(socket);
         return true;
@@ -65,7 +67,7 @@ public class WebClientService : ClientServiceBase
                 if (result.MessageType == WebSocketMessageType.Close) break;
                 size += result.Count;
                 if (!result.EndOfMessage) continue;
-                Receive(Encoding.UTF8.GetString(buffer, 0, size), false);
+                Receive(result.MessageType == WebSocketMessageType.Binary ? new Message(buffer[..size]) : new Message(Encoding.UTF8.GetString(buffer, 0, size)));
                 size = 0;
             }
         }

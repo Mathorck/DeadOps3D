@@ -5,12 +5,10 @@ using System.Numerics;
 using DeadOpsArcade3D.Models.Entities;
 
 /// <summary>
-///     Text of the messages of a client, the same for PC and web players:
+///     Text of the events of a client, the same for PC and web players. The movements are not text, see MovementFormat:
 ///     J,nickname,skin: enters the game
 ///     F,x,y,z,dx,dy,dz: has fired
 ///     K,killerId: was killed by this player
-///     S,seq,hears,x,y,z,dx,dy,dz,anim,frame,feet: state. By UDP, with the token and a comma before.
-///     hears is 1 if the snapshots of the server arrive by UDP
 /// </summary>
 internal static class ClientMessage
 {
@@ -22,9 +20,6 @@ internal static class ClientMessage
 
     /// <summary>Was killed</summary>
     public const string DEATH = "K";
-
-    /// <summary>Position and animation</summary>
-    public const string STATE = "S";
 
     /// <summary>Longest message accepted by the server</summary>
     public const int MAX_SIZE = 1024;
@@ -48,16 +43,6 @@ internal static class ClientMessage
     public static string Death(int killerId)
     {
         return $"{DEATH},{killerId}";
-    }
-
-    /// <summary>Writes the state of the player</summary>
-    /// <param name="player">Player of this PC</param>
-    /// <param name="sequence">Increases with each state: the server ignores the old ones</param>
-    /// <param name="hears">True if the snapshots of the server arrive by UDP</param>
-    public static string State(LocalPlayer player, int sequence, bool hears)
-    {
-        return string.Create(CultureInfo.InvariantCulture,
-            $"{STATE},{sequence},{(hears ? 1 : 0)},{Write(player.Position, player.Direction)},{(int)player.Animation},{player.AnimationFrame},{player.Feet:0.###}");
     }
 
     /// <summary>Cuts a received message into its fields</summary>
