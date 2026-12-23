@@ -9,6 +9,9 @@ public class Player
     /// <summary>Name chosen by the player</summary>
     public string Nickname { get; set; } = "";
 
+    /// <summary>Character chosen by the player</summary>
+    public PlayerSkin Skin { get; set; }
+
     /// <summary>Position now</summary>
     public Vector3 Position { get; set; }
 

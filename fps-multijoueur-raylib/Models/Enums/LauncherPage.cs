@@ -9,6 +9,9 @@ public enum LauncherPage
     /// <summary>Joins a game</summary>
     Play,
 
+    /// <summary>Chooses the character</summary>
+    Skin,
+
     /// <summary>Changes the settings</summary>
     Settings
 }

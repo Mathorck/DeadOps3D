@@ -7,7 +7,8 @@ using DeadOpsArcade3D.Models.Enums;
 public readonly record struct DtoPlayerState
 {
     /// <summary>Creates the state of a player</summary>
-    public DtoPlayerState(int id, Vector3 position, Vector3 direction, string nickname, bool fired, AnimationState animation, int frame)
+    public DtoPlayerState(int id, Vector3 position, Vector3 direction, string nickname, bool fired, AnimationState animation, int frame,
+        PlayerSkin skin)
     {
         Id = id;
         Position = position;
@@ -16,6 +17,7 @@ public readonly record struct DtoPlayerState
         Fired = fired;
         Animation = animation;
         Frame = frame;
+        Skin = skin;
     }
 
     /// <summary>Number given by the server</summary>
@@ -38,4 +40,7 @@ public readonly record struct DtoPlayerState
 
     /// <summary>Frame of the animation</summary>
     public int Frame { get; }
+
+    /// <summary>Character chosen by the player</summary>
+    public PlayerSkin Skin { get; }
 }

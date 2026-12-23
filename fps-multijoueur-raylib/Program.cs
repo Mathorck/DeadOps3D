@@ -62,14 +62,17 @@ internal class Program
 
     private IScreen CreateLauncher(string message)
     {
-        return new LauncherScreen(_display, _nickname, _client, _server, _discovery, new SettingsMenu(_settings, _display, "Retour"), message);
+        Psx psx = new(_settings, new MapService()); // no map in the launcher
+        SkinSelector skinSelector = new(_settings, psx, new CharacterModels(psx));
+        SettingsMenu settingsMenu = new(_settings, _display, "Retour");
+        return new LauncherScreen(_display, _nickname, _client, _server, _discovery, settingsMenu, skinSelector, message);
     }
 
     /// <summary>Every game starts with new objects, so nothing is left from the previous one</summary>
     private IScreen CreateGame()
     {
         IMapService map = new MapService();
-        ILocalPlayerService localPlayer = new LocalPlayerService(map, _nickname);
+        ILocalPlayerService localPlayer = new LocalPlayerService(map, _nickname, _settings);
         IBulletService bullets = new BulletService(map, localPlayer);
         IRemotePlayerService remotePlayers = new RemotePlayerService(bullets);
         IWeaponService weapon = new WeaponService(localPlayer, bullets, _client);
@@ -84,7 +87,7 @@ internal class Program
         // Players first: the walls behind them are then skipped
         IRenderable[] world =
         {
-            new PlayerRenderable(remotePlayers, psx, lighting, visibility),
+            new PlayerRenderable(remotePlayers, new CharacterModels(psx), lighting, visibility),
             new BulletRenderable(bullets, psx, lighting, visibility),
             new MapRenderable(map, psx, lighting, visibility),
             new LedRenderable(psx, lighting)

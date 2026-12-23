@@ -14,13 +14,18 @@ public class LocalPlayer
 
     /// <summary>Creates a player with full health and a full magazine</summary>
     /// <param name="name">Name shown to the others</param>
-    public LocalPlayer(string name)
+    /// <param name="skin">Character the others see</param>
+    public LocalPlayer(string name, PlayerSkin skin)
     {
         Name = name;
+        Skin = skin;
     }
 
     /// <summary>Name shown to the others</summary>
     public string Name { get; }
+
+    /// <summary>Character the others see</summary>
+    public PlayerSkin Skin { get; }
 
     /// <summary>Position of the eyes</summary>
     public Vector3 Position { get; set; }

@@ -65,6 +65,9 @@ public class GameSettings
     public bool GroundMist { get; set; } = true;
 
     // Game
+    /// <summary>Character the other players see</summary>
+    public PlayerSkin Skin { get; set; } = PlayerSkin.Robot;
+
     /// <summary>Sensitivity of the mouse, in hundredths of a degree per pixel</summary>
     public float Sensitivity { get; set; } = 5f;
 
@@ -97,6 +100,7 @@ public class GameSettings
     public void Repair()
     {
         if (!Enum.IsDefined(Mode)) Mode = WindowMode.Fullscreen;
+        if (!Enum.IsDefined(Skin)) Skin = PlayerSkin.Robot;
         WindowWidth = Math.Clamp(WindowWidth, MIN_WIDTH, 16384);
         WindowHeight = Math.Clamp(WindowHeight, MIN_HEIGHT, 16384);
         if (!FpsLimits.Contains(FpsLimit)) FpsLimit = SCREEN;

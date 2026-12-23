@@ -21,12 +21,13 @@ public class LauncherScreen : IScreen
     private readonly IServerService _server;
     private readonly IDiscoveryService _discovery;
     private readonly SettingsMenu _settingsMenu;
+    private readonly SkinSelector _skinSelector;
     private readonly TextField _directJoin = new("Direct Connect", 20, Color.Red);
     private LauncherPage _currentPage = LauncherPage.Play;
 
     private static readonly (LauncherPage Page, string Text)[] _tabs =
     {
-        (LauncherPage.Host, "Heberger"), (LauncherPage.Play, "Jouer"), (LauncherPage.Settings, "Paramètres")
+        (LauncherPage.Host, "Heberger"), (LauncherPage.Play, "Jouer"), (LauncherPage.Skin, "Personnage"), (LauncherPage.Settings, "Paramètres")
     };
 
     // Message shown at the bottom of the pages, for example when a connection failed
@@ -47,9 +48,10 @@ public class LauncherScreen : IScreen
     /// <param name="server">Used to host a game</param>
     /// <param name="discovery">Finds the games on the network</param>
     /// <param name="settingsMenu">Menu with a single button, to go back</param>
+    /// <param name="skinSelector">Chooses the character</param>
     /// <param name="message">Message to show first, empty if there is none</param>
     public LauncherScreen(IDisplayService display, INicknameService nickname, IClientService client, IServerService server,
-        IDiscoveryService discovery, SettingsMenu settingsMenu, string message)
+        IDiscoveryService discovery, SettingsMenu settingsMenu, SkinSelector skinSelector, string message)
     {
         _display = display;
         _nickname = nickname;
@@ -57,11 +59,20 @@ public class LauncherScreen : IScreen
         _server = server;
         _discovery = discovery;
         _settingsMenu = settingsMenu;
+        _skinSelector = skinSelector;
         _error = message;
     }
 
     /// <inheritdoc />
     public NextScreen Show()
+    {
+        NextScreen next = Run();
+        _skinSelector.Unload();
+        SetMouseCursor(MouseCursor.Default);
+        return next;
+    }
+
+    private NextScreen Run()
     {
         string serverName = "";
         using IDiscoverySearch search = _discovery.StartSearch();
@@ -72,8 +83,9 @@ public class LauncherScreen : IScreen
             _display.Update();
             if (IsKeyPressed(KeyboardKey.Escape) && !_settingsMenu.IsWaitingForKey)
             {
-                if (_currentPage != LauncherPage.Settings) return NextScreen.Quit;
-                CloseSettings();
+                if (_currentPage == LauncherPage.Settings) CloseSettings();
+                else if (_currentPage == LauncherPage.Skin) _currentPage = LauncherPage.Play;
+                else return NextScreen.Quit;
             }
 
             if (_connection != null)
@@ -82,11 +94,12 @@ public class LauncherScreen : IScreen
                 Host(ref serverName);
             else if (_currentPage == LauncherPage.Settings)
                 Settings();
+            else if (_currentPage == LauncherPage.Skin)
+                Skin();
             else
                 Play(search);
         }
 
-        SetMouseCursor(MouseCursor.Default);
         return _result.Value;
     }
 
@@ -141,6 +154,19 @@ public class LauncherScreen : IScreen
             _settingsMenu.Draw();
             if (_settingsMenu.ClickedButton == 0) CloseSettings();
         }
+        EndDrawing();
+    }
+
+    /// <summary>
+    ///     Shows the "Personnage" (character) page
+    /// </summary>
+    private void Skin()
+    {
+        BeginDrawing();
+        ClearBackground(Color.Black);
+        _skinSelector.Draw();
+        TopButtons();
+        if (_skinSelector.CheckCollision(GetMousePosition())) SetMouseCursor(MouseCursor.PointingHand);
         EndDrawing();
     }
 

@@ -14,11 +14,12 @@ using DeadOpsArcade3D.Models.Enums;
 
 /// <summary>
 ///     Messages, one per line:
-///     client to server: x,y,z,dx,dy,dz,nickname,fired,anim,frame
-///     server to client: id,x,y,z,dx,dy,dz,nickname,fired,anim,frame;id,x,y,...
+///     client to server: x,y,z,dx,dy,dz,nickname,fired,anim,frame,skin
+///     server to client: id,x,y,z,dx,dy,dz,nickname,fired,anim,frame,skin;id,x,y,...
 /// </summary>
 public class ClientService : IClientService
 {
+    private const int FIELD_COUNT = 12;
     private const int CONNECTION_TIMEOUT_MS = 5000;
 
     // The server sends 30 messages per second: such a silence means that its PC is off or unplugged
@@ -91,7 +92,7 @@ public class ClientService : IClientService
         Vector3 p = player.Position, d = player.Direction;
         // InvariantCulture: always a dot in numbers, whatever the language of the PC
         _message.Clear().Append(CultureInfo.InvariantCulture,
-            $"{p.X:0.###},{p.Y:0.###},{p.Z:0.###},{d.X:0.####},{d.Y:0.####},{d.Z:0.####},{Sanitize(player.Name)},{(_sendFire ? 1 : 0)},{(int)player.Animation},{player.AnimationFrame}\n");
+            $"{p.X:0.###},{p.Y:0.###},{p.Z:0.###},{d.X:0.####},{d.Y:0.####},{d.Z:0.####},{Sanitize(player.Name)},{(_sendFire ? 1 : 0)},{(int)player.Animation},{player.AnimationFrame},{(int)player.Skin}\n");
         _sendFire = false;
         try
         {
@@ -128,15 +129,16 @@ public class ClientService : IClientService
         foreach (string player in players)
         {
             string[] p = player.Split(',');
-            if (p.Length != 11 || !int.TryParse(p[0], out int id)) continue;
+            if (p.Length != FIELD_COUNT || !int.TryParse(p[0], out int id)) continue;
 
             bool valid = true;
             for (int i = 0; i < 6; i++)
                 valid &= float.TryParse(p[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out n[i]) && float.IsFinite(n[i]);
             Vector3 direction = new(n[3], n[4], n[5]);
-            if (!valid || direction.LengthSquared() < 0.01f || !int.TryParse(p[9], out int animation) || !int.TryParse(p[10], out int frame)) continue;
+            if (!valid || direction.LengthSquared() < 0.01f || !int.TryParse(p[9], out int animation) || !int.TryParse(p[10], out int frame) || !int.TryParse(p[11], out int skin)) continue;
+            if (!Enum.IsDefined((PlayerSkin)skin)) skin = (int)PlayerSkin.Robot;
 
-            states.Add(new DtoPlayerState(id, new Vector3(n[0], n[1], n[2]), Vector3.Normalize(direction), p[7], p[8] == "1", (AnimationState)animation, frame));
+            states.Add(new DtoPlayerState(id, new Vector3(n[0], n[1], n[2]), Vector3.Normalize(direction), p[7], p[8] == "1", (AnimationState)animation, frame, (PlayerSkin)skin));
         }
         return states.ToArray();
     }

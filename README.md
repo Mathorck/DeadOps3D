@@ -39,6 +39,11 @@ Choisissez un pseudo au démarrage. Il est gardé pour la prochaine fois.
 
 Si une partie n'apparaît pas, entrez l'adresse IP de l'hôte dans **Direct Connect** puis appuyez sur Entrée.
 
+### Personnage
+Choisissez votre personnage dans l'onglet **Personnage** du menu principal : robot, astronaute ou pieuvre. Les autres joueurs vous voient avec ce personnage.
+
+Tous les joueurs doivent avoir la même version du jeu, sinon ils ne se voient pas.
+
 ### Paramètres
 Les paramètres s'ouvrent depuis le menu principal, ou avec **Échap** pendant la partie : fenêtre, limite d'images par seconde, résolution 3D, souris, volume et touches. Ils sont gardés dans `settings.json` ; supprimez ce fichier pour revenir aux valeurs de départ. **F11** passe du plein écran à une fenêtre.
 

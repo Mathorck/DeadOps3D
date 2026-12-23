@@ -14,6 +14,6 @@ public interface ISettingsService
     /// <summary>Writes the file</summary>
     void Save();
 
-    /// <summary>Goes back to the default settings</summary>
+    /// <summary>Goes back to the default settings. The character is a choice, not a setting: it stays the same</summary>
     void Reset();
 }

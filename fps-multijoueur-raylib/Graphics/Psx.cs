@@ -245,7 +245,7 @@ void main()
         MuzzleLight *= MathF.Exp(-GetFrameTime() * 16f);
         float time = (float)GetTime();
         Vector3 fogColor = new Vector3(_fogColor.R, _fogColor.G, _fogColor.B) / 255f;
-        Vector4 mapArea = new(MapService.Origin.X - 0.5f, MapService.Origin.Z - 0.5f, _map.Width, _map.Depth);
+        Vector4 mapArea = new(MapService.Origin.X - 0.5f, MapService.Origin.Z - 0.5f, Math.Max(1, _map.Width), Math.Max(1, _map.Depth));
         foreach ((Shader shader, int[] loc) in _shaders)
         {
             SetShaderValue(shader, loc[0], camera.Position, ShaderUniformDataType.Vec3);

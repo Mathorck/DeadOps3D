@@ -11,7 +11,7 @@ using DeadOpsArcade3D.Interfaces.Services;
 public class ServerService : IServerService
 {
     private const int SENDS_PER_SECOND = 30;
-    private const int FIELD_COUNT = 10;
+    private const int FIELD_COUNT = 11;
     private const int FIRED_FIELD = 7;
 
     private readonly ConcurrentDictionary<int, Connection> _players = new();

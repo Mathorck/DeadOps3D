@@ -9,20 +9,18 @@ using DeadOpsArcade3D.Models.Entities;
 /// <summary>Draws the other players</summary>
 public class PlayerRenderable : IRenderable
 {
-    private const float SCALE = 0.12f;
     private const float EYE_HEIGHT = 0.39f;
 
     private readonly IRemotePlayerService _players;
-    private readonly Psx _psx;
     private readonly Lighting _lighting;
     private readonly Visibility _visibility;
-    private AnimatedModel? _character;
+    private readonly CharacterModels _models;
 
     /// <summary>Creates the characters</summary>
-    public PlayerRenderable(IRemotePlayerService players, Psx psx, Lighting lighting, Visibility visibility)
+    public PlayerRenderable(IRemotePlayerService players, CharacterModels models, Lighting lighting, Visibility visibility)
     {
         _players = players;
-        _psx = psx;
+        _models = models;
         _lighting = lighting;
         _visibility = visibility;
     }
@@ -30,7 +28,7 @@ public class PlayerRenderable : IRenderable
     /// <inheritdoc />
     public void Load()
     {
-        _character = new AnimatedModel("ressources/model3d/character/robot.glb", _psx.CharacterShader, _lighting.Texture);
+        _models.Load(_lighting.Texture);
     }
 
     /// <inheritdoc />
@@ -41,15 +39,13 @@ public class PlayerRenderable : IRenderable
             Vector3 position = Vector3.Lerp(player.PreviousPosition, player.Position, frame.Alpha);
             if (!_visibility.IsVisible(position, 0.45f)) continue;
 
-            _character!.Draw((int)player.Animation, player.AnimationFrame,
-                Matrix4x4.CreateScale(SCALE) * Matrix4x4.CreateRotationY(player.Angle) *
-                Matrix4x4.CreateTranslation(position - new Vector3(0, EYE_HEIGHT, 0)), Color.White);
+            _models.Draw(player.Skin, player.Animation, player.AnimationFrame, position - new Vector3(0, EYE_HEIGHT, 0), player.Angle);
         }
     }
 
     /// <inheritdoc />
     public void Unload()
     {
-        _character!.Unload();
+        _models.Unload();
     }
 }

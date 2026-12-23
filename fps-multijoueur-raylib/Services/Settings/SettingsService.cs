@@ -50,6 +50,6 @@ public class SettingsService : ISettingsService
     /// <inheritdoc />
     public void Reset()
     {
-        Current = new GameSettings();
+        Current = new GameSettings { Skin = Current.Skin };
     }
 }

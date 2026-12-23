@@ -36,6 +36,7 @@ public class RemotePlayerService : IRemotePlayerService
 
             player.IsPresent = true;
             player.Nickname = state.Nickname;
+            player.Skin = state.Skin;
             player.ServerPosition = state.Position;
             player.Angle = MathF.Atan2(state.Direction.X, state.Direction.Z);
             // Keep our own counter, unless it drifts too far

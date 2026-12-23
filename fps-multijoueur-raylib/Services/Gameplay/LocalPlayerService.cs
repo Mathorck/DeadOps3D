@@ -27,10 +27,10 @@ public class LocalPlayerService : ILocalPlayerService
     private float _yaw, _pitch;
 
     /// <summary>Creates the player at a starting point</summary>
-    public LocalPlayerService(IMapService map, INicknameService nickname)
+    public LocalPlayerService(IMapService map, INicknameService nickname, ISettingsService settings)
     {
         _map = map;
-        Player = new LocalPlayer(nickname.Nickname);
+        Player = new LocalPlayer(nickname.Nickname, settings.Current.Skin);
         Spawn();
     }
 
