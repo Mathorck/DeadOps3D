@@ -37,6 +37,7 @@ internal class Program
 
     private static void Main()
     {
+        Directory.SetCurrentDirectory(AppContext.BaseDirectory); // finds its files wherever it is started from
         new Program().Run();
     }
 
