@@ -35,6 +35,7 @@ public unsafe class AnimatedModel
         _bonesLocation = GetShaderLocation(shader, "bones");
 
         Model model = LoadModel(file);
+        MeshBuilder.UnloadUnusedTextures(model);
         int animCount = 0;
         ModelAnimation* anims = LoadModelAnimations(file, ref animCount);
         _boneCount = model.BoneCount;
@@ -139,9 +140,13 @@ public unsafe class AnimatedModel
         }
     }
 
-    /// <summary>Frees the meshes</summary>
+    /// <summary>Frees the meshes and their textures</summary>
     public void Unload()
     {
-        foreach ((Mesh mesh, Material _) in _parts) UnloadMesh(mesh);
+        foreach ((Mesh mesh, Material material) in _parts)
+        {
+            UnloadMesh(mesh);
+            MeshBuilder.UnloadOwnTexture(material.Maps[(int)MaterialMapIndex.Albedo].Texture);
+        }
     }
 }

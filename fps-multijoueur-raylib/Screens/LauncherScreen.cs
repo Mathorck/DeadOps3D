@@ -30,7 +30,7 @@ public class LauncherScreen : IScreen
     };
 
     // Message shown at the bottom of the pages, for example when a connection failed
-    private string _error = "";
+    private string _error;
 
     private NextScreen? _result;
 
@@ -41,8 +41,15 @@ public class LauncherScreen : IScreen
     private bool _serverOnly;
 
     /// <summary>Creates the launcher</summary>
+    /// <param name="display">Window</param>
+    /// <param name="nickname">Name of the player</param>
+    /// <param name="client">Used to join a game</param>
+    /// <param name="server">Used to host a game</param>
+    /// <param name="discovery">Finds the games on the network</param>
+    /// <param name="settingsMenu">Menu with a single button, to go back</param>
+    /// <param name="message">Message to show first, empty if there is none</param>
     public LauncherScreen(IDisplayService display, INicknameService nickname, IClientService client, IServerService server,
-        IDiscoveryService discovery, SettingsMenu settingsMenu)
+        IDiscoveryService discovery, SettingsMenu settingsMenu, string message)
     {
         _display = display;
         _nickname = nickname;
@@ -50,6 +57,7 @@ public class LauncherScreen : IScreen
         _server = server;
         _discovery = discovery;
         _settingsMenu = settingsMenu;
+        _error = message;
     }
 
     /// <inheritdoc />

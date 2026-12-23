@@ -20,6 +20,7 @@ public class GameScreen : IScreen
 {
     private readonly IDisplayService _display;
     private readonly ISettingsService _settings;
+    private readonly IClientService _client;
     private readonly IMapService _map;
     private readonly ILocalPlayerService _localPlayer;
     private readonly IGameplayService _gameplay;
@@ -29,11 +30,12 @@ public class GameScreen : IScreen
     private PlayerInput _input;
 
     /// <summary>Creates a game. The player must already be connected to a server</summary>
-    public GameScreen(IDisplayService display, ISettingsService settings, IMapService map, ILocalPlayerService localPlayer,
+    public GameScreen(IDisplayService display, ISettingsService settings, IClientService client, IMapService map, ILocalPlayerService localPlayer,
         IGameplayService gameplay, ISoundService sound, GameRenderer renderer, PauseMenuRenderable menu)
     {
         _display = display;
         _settings = settings;
+        _client = client;
         _map = map;
         _localPlayer = localPlayer;
         _gameplay = gameplay;
@@ -51,9 +53,17 @@ public class GameScreen : IScreen
         _sound.Load();
         DisableCursor();
 
+        // Goes back to the launcher if the connection to the host is lost
+        NextScreen next = NextScreen.Launcher;
         float accumulator = 0;
-        while (!_menu.IsQuitRequested && !WindowShouldClose())
+        while (_client.IsConnected)
         {
+            if (_menu.IsQuitRequested || WindowShouldClose())
+            {
+                next = NextScreen.Quit;
+                break;
+            }
+
             ReadInput();
 
             // At most 0.1 s at once, so the game does not race to catch up after a freeze
@@ -68,9 +78,11 @@ public class GameScreen : IScreen
             _renderer.Draw(accumulator / GameplayService.STEP);
         }
 
+        _client.Disconnect();
+        if (IsCursorHidden()) EnableCursor(); // already visible if the menu was open
         _sound.Unload();
         _renderer.Unload();
-        return NextScreen.Quit;
+        return next;
     }
 
     private void ReadInput()

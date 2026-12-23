@@ -70,6 +70,25 @@ public unsafe class MeshBuilder
         return material;
     }
 
+    /// <summary>
+    ///     Frees the textures our shaders never use, such as normal maps. Call right after loading a model
+    /// </summary>
+    public static void UnloadUnusedTextures(Model model)
+    {
+        for (int m = 0; m < model.MaterialCount; m++)
+        for (MaterialMapIndex slot = MaterialMapIndex.Metalness; slot <= MaterialMapIndex.Brdf; slot++)
+        {
+            UnloadOwnTexture(model.Materials[m].Maps[(int)slot].Texture);
+            model.Materials[m].Maps[(int)slot].Texture = default;
+        }
+    }
+
+    /// <summary>Frees a texture, unless it is empty or the white one Raylib shares between all materials</summary>
+    public static void UnloadOwnTexture(Texture2D texture)
+    {
+        if (texture.Id != 0 && texture.Id != Rlgl.GetTextureIdDefault()) UnloadTexture(texture);
+    }
+
     /// <summary>Puts a texture in one of the slots of a material</summary>
     public static void SetTexture(ref Material material, MaterialMapIndex slot, Texture2D texture)
     {

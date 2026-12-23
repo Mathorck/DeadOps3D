@@ -20,11 +20,15 @@ public class ClientService : IClientService
 {
     private const int CONNECTION_TIMEOUT_MS = 5000;
 
+    // The server sends 30 messages per second: such a silence means that its PC is off or unplugged
+    private const int SILENCE_TIMEOUT_MS = 5000;
+
     private static readonly char[] _separators = { ',', ';', '\n', '\r' };
 
     private readonly ILogService _log;
     private readonly ConcurrentQueue<DtoPlayerState[]> _received = new();
     private readonly StringBuilder _message = new();
+    private volatile TcpClient? _client; // null if not connected
     private StreamWriter? _output;
     private bool _sendFire;
 
@@ -35,8 +39,12 @@ public class ClientService : IClientService
     }
 
     /// <inheritdoc />
+    public bool IsConnected => _client != null;
+
+    /// <inheritdoc />
     public async Task<bool> Connect(string host, int port)
     {
+        Disconnect();
         _log.Warning("Starting client ...");
         TcpClient client = new() { NoDelay = true };
         try
@@ -52,10 +60,21 @@ public class ClientService : IClientService
             return false;
         }
         _log.Success("Connected to the server");
+        client.GetStream().ReadTimeout = SILENCE_TIMEOUT_MS;
+        _received.Clear(); // nothing must be left from the previous game
+        _sendFire = false;
         _output = new StreamWriter(client.GetStream(), new UTF8Encoding(false)) { AutoFlush = false };
+        _client = client;
 
         new Thread(() => ReceiveMessages(client)) { IsBackground = true }.Start();
         return true;
+    }
+
+    /// <inheritdoc />
+    public void Disconnect()
+    {
+        _client?.Dispose(); // also stops ReceiveMessages
+        _client = null;
     }
 
     /// <inheritdoc />
@@ -73,7 +92,7 @@ public class ClientService : IClientService
     /// <inheritdoc />
     public void Send(LocalPlayer player)
     {
-        if (_output == null) return;
+        if (_output == null || !IsConnected) return;
 
         Vector3 p = player.Position, d = player.Direction;
         // InvariantCulture: always a dot in numbers, whatever the language of the PC
@@ -85,9 +104,9 @@ public class ClientService : IClientService
             _output.Write(_message);
             _output.Flush();
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or ObjectDisposedException)
         {
-            _output = null; // server stopped
+            Disconnect(); // server stopped
         }
     }
 
@@ -104,7 +123,7 @@ public class ClientService : IClientService
         {
         }
         _log.Warning("Disconnected from the server");
-        _received.Enqueue(Array.Empty<DtoPlayerState>());
+        if (_client == client) _client = null; // unless another connection has replaced this one
     }
 
     private static DtoPlayerState[] Parse(string line)

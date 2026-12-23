@@ -29,6 +29,7 @@ public class BulletRenderable : IRenderable
     public unsafe void Load()
     {
         _model = LoadModel("ressources/model3d/ammo/bullet.glb");
+        MeshBuilder.UnloadUnusedTextures(_model);
         for (int i = 0; i < _model.MaterialCount; i++)
         {
             _model.Materials[i].Shader = _psx.ObjectShader;
@@ -49,8 +50,10 @@ public class BulletRenderable : IRenderable
     }
 
     /// <inheritdoc />
-    public void Unload()
+    public unsafe void Unload()
     {
+        for (int i = 0; i < _model.MaterialCount; i++)
+            MeshBuilder.UnloadOwnTexture(_model.Materials[i].Maps[(int)MaterialMapIndex.Albedo].Texture);
         UnloadModel(_model);
     }
 }

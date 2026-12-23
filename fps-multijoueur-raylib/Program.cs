@@ -49,10 +49,12 @@ internal class Program
         SetExitKey(KeyboardKey.Null); // each screen decides what Escape does
 
         NextScreen next = new NicknameScreen(_nickname, _display).Show();
+        string message = "";
         while (next is NextScreen.Launcher or NextScreen.Game)
         {
-            IScreen screen = next == NextScreen.Game ? CreateGame() : CreateLauncher();
+            IScreen screen = next == NextScreen.Game ? CreateGame() : CreateLauncher(message);
             next = screen.Show();
+            message = "L'hôte a quitté la partie"; // the only way back from a game to the launcher
         }
         _display.Close();
 
@@ -60,9 +62,9 @@ internal class Program
             Thread.Sleep(Timeout.Infinite); // the server runs in its own threads
     }
 
-    private IScreen CreateLauncher()
+    private IScreen CreateLauncher(string message)
     {
-        return new LauncherScreen(_display, _nickname, _client, _server, _discovery, new SettingsMenu(_settings, _display, "Retour"));
+        return new LauncherScreen(_display, _nickname, _client, _server, _discovery, new SettingsMenu(_settings, _display, "Retour"), message);
     }
 
     /// <summary>Every game starts with new objects, so nothing is left from the previous one</summary>
@@ -101,6 +103,6 @@ internal class Program
         GameRenderer renderer = new(_settings, localPlayer, psx, lighting, visibility, world,
             new WeaponRenderable(weapon, localPlayer, psx, lighting), hud);
 
-        return new GameScreen(_display, _settings, map, localPlayer, gameplay, sound, renderer, menu);
+        return new GameScreen(_display, _settings, _client, map, localPlayer, gameplay, sound, renderer, menu);
     }
 }
