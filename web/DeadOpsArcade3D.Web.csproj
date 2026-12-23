@@ -45,10 +45,32 @@
         <WasmFilesToIncludeInFileSystem Include="@(GameFile)" TargetPath="ressources/%(GameFile.Folder)/%(Filename)%(Extension)"/>
     </ItemGroup>
 
-    <PropertyGroup Condition="'$(Variant)' == 'untrimmed'"><PublishTrimmed>false</PublishTrimmed></PropertyGroup>
-    <ItemGroup Condition="'$(Variant)' == 'root'"><TrimmerRootAssembly Include="Raylib-cs"/></ItemGroup>
-    <Target Name="InterpretRaylib" BeforeTargets="_WasmAotCompileApp" DependsOnTargets="_InitializeCommonProperties" Condition="'$(Variant)' == 'interpret'">
-        <ItemGroup><_WasmAssembliesInternal Condition="'%(FileName)' == 'Raylib-cs'"><AOT_InternalForceToInterpret>true</AOT_InternalForceToInterpret></_WasmAssembliesInternal></ItemGroup>
+    <!-- Raylib is compiled here from its source: the one of the package only knows WebGL 1, and comes from a newer Emscripten than the one of .NET -->
+    <PropertyGroup>
+        <RaylibTag>6.0</RaylibTag>
+        <RaylibSource>$(MSBuildThisFileDirectory)raylib-src/</RaylibSource>
+        <EmccExtraCFlags>$(EmccExtraCFlags) -DPLATFORM_WEB -DGRAPHICS_API_OPENGL_ES3 -D_GNU_SOURCE -sUSE_GLFW=3 -Wno-everything</EmccExtraCFlags>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <NativeFileReference Include="raylib.c"/>
+        <NativeFileReference Include="$(RaylibSource)src/rshapes.c;$(RaylibSource)src/rtextures.c;$(RaylibSource)src/rtext.c;$(RaylibSource)src/rmodels.c;$(RaylibSource)src/raudio.c"/>
+    </ItemGroup>
+
+    <Target Name="UseRaylibSource" BeforeTargets="_PrepareForBrowserWasmBuildNative">
+        <Exec Command="git clone --quiet --depth 1 --branch $(RaylibTag) https://github.com/raysan5/raylib.git &quot;$(RaylibSource)&quot;" Condition="!Exists('$(RaylibSource)src/rcore.c')"/>
+        <ItemGroup>
+            <NativeFileReference Remove="@(NativeFileReference)" Condition="'%(Extension)' == '.a'"/>
+        </ItemGroup>
+    </Target>
+
+    <!-- The AOT compiler of .NET 10 crashes on Raylib-cs: its small functions are interpreted instead -->
+    <Target Name="InterpretRaylib" BeforeTargets="_WasmAotCompileApp" DependsOnTargets="_InitializeCommonProperties">
+        <ItemGroup>
+            <_WasmAssembliesInternal Condition="'%(FileName)' == 'Raylib-cs'">
+                <AOT_InternalForceToInterpret>true</AOT_InternalForceToInterpret>
+            </_WasmAssembliesInternal>
+        </ItemGroup>
     </Target>
 
 </Project>
