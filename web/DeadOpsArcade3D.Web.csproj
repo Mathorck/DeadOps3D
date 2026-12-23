@@ -1,0 +1,73 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- The game in a browser. It needs: dotnet workload install wasm-tools -->
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+        <SelfContained>true</SelfContained>
+        <RootNamespace>DeadOpsArcade3D.Web</RootNamespace>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <NoWarn>$(NoWarn);CA1416</NoWarn>
+        <InvariantGlobalization>true</InvariantGlobalization>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <WasmMainJSPath>main.js</WasmMainJSPath>
+        <!-- Links Raylib (C code) into the page -->
+        <WasmBuildNative>true</WasmBuildNative>
+        <WasmAllowUndefinedSymbols>true</WasmAllowUndefinedSymbols>
+        <!-- Compiles C# in advance: without it, computing the light of the map takes far too long -->
+        <RunAOTCompilation Condition="'$(Configuration)' == 'Release'">true</RunAOTCompilation>
+        <!-- WebGL 2: the shaders of the game are written for OpenGL ES 3 -->
+        <EmccFlags>$(EmccFlags) -sUSE_GLFW=3 -sMAX_WEBGL_VERSION=2 -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=128MB</EmccFlags>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Compile Include="../fps-multijoueur-raylib/**/*.cs" Exclude="../fps-multijoueur-raylib/Program.cs;../fps-multijoueur-raylib/bin/**;../fps-multijoueur-raylib/obj/**" LinkBase="Game"/>
+        <Using Include="Raylib_cs"/>
+        <PackageReference Include="Raylib-cs" Version="8.1.0"/>
+        <!-- Emptying the unused code must not touch the game itself -->
+        <TrimmerRootAssembly Include="DeadOpsArcade3D.Web"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <WasmExtraFilesToDeploy Include="index.html" TargetPath="index.html"/>
+        <WasmExtraFilesToDeploy Include="main.js" TargetPath="main.js"/>
+        <!-- Only what the game really loads -->
+        <WasmFilesToIncludeInFileSystem Include="../fps-multijoueur-raylib/ressources/model3d/ammo/bullet.glb" TargetPath="ressources/model3d/ammo/%(Filename)%(Extension)"/>
+        <WasmFilesToIncludeInFileSystem Include="../fps-multijoueur-raylib/ressources/model3d/character/*.glb" Exclude="../fps-multijoueur-raylib/ressources/model3d/character/greenman.glb" TargetPath="ressources/model3d/character/%(Filename)%(Extension)"/>
+        <WasmFilesToIncludeInFileSystem Include="../fps-multijoueur-raylib/ressources/model3d/scattergun.glb" TargetPath="ressources/model3d/%(Filename)%(Extension)"/>
+        <WasmFilesToIncludeInFileSystem Include="../fps-multijoueur-raylib/ressources/sound/bullet.wav" TargetPath="ressources/sound/%(Filename)%(Extension)"/>
+        <WasmFilesToIncludeInFileSystem Include="../fps-multijoueur-raylib/ressources/textures/Map.png;../fps-multijoueur-raylib/ressources/textures/Under.png" TargetPath="ressources/textures/%(Filename)%(Extension)"/>
+    </ItemGroup>
+
+    <!-- Raylib is compiled here from its source: the one of the package only knows WebGL 1, and comes from a newer Emscripten than the one of .NET -->
+    <PropertyGroup>
+        <RaylibTag>6.0</RaylibTag>
+        <RaylibSource>$(MSBuildThisFileDirectory)raylib-src/</RaylibSource>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <NativeFileReference Include="native/*.c"/>
+    </ItemGroup>
+
+    <Target Name="UseRaylibSource" BeforeTargets="_PrepareForBrowserWasmBuildNative">
+        <Exec Command="git clone --quiet --depth 1 --branch $(RaylibTag) https://github.com/raysan5/raylib.git &quot;$(RaylibSource)&quot;" Condition="!Exists('$(RaylibSource)src/rcore.c')"/>
+        <ItemGroup>
+            <NativeFileReference Remove="@(NativeFileReference)" Condition="'%(Extension)' == '.a'"/>
+        </ItemGroup>
+    </Target>
+
+    <!-- The AOT compiler of .NET 10 crashes on Raylib-cs: its small functions are interpreted instead -->
+    <Target Name="InterpretRaylib" BeforeTargets="_WasmAotCompileApp" DependsOnTargets="_InitializeCommonProperties">
+        <ItemGroup>
+            <_WasmAssembliesInternal Condition="'%(FileName)' == 'Raylib-cs'">
+                <AOT_InternalForceToInterpret>true</AOT_InternalForceToInterpret>
+            </_WasmAssembliesInternal>
+        </ItemGroup>
+    </Target>
+
+</Project>

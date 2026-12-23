@@ -2,21 +2,17 @@
 
     <PropertyGroup>
         <OutputType>Exe</OutputType>
-        <TargetFramework>net8.0</TargetFramework>
+        <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="MySql.Data" Version="9.1.0" />
-        <PackageReference Include="Raylib-cs" Version="6.1.1" />
+        <PackageReference Include="Raylib-cs" Version="8.1.0" />
     </ItemGroup>
 
     <ItemGroup>
-        <None Update="LoginInfo\LoginInfo.txt">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </None>
         <None Update="ressources\fonts\jupiter_crash.png">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
@@ -182,6 +178,12 @@
         <None Update="ressources\model3d\bird\bird.png">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
+        <None Update="ressources\model3d\character\astronaut.glb">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+        <None Update="ressources\model3d\character\octopus.glb">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
         <None Update="ressources\model3d\character\robot.glb">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
@@ -287,11 +289,11 @@
         <None Update="ressources\model3d\robo\textures\robo.png">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
-        <None Update="ressources\model3d\tinker.obj">
+        <None Update="ressources\model3d\scattergun.glb">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
-        <None Update="ressources\sensi.txt">
-          <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <None Update="ressources\model3d\tinker.obj">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
         <None Update="ressources\textures\cubicmap.png">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -314,9 +316,6 @@
         <None Update="ressources\textures\Under.png">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
-        <None Update="ressources\connexion.txt">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </None>
         <None Update="ressources\sound\bullet.wav">
           <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
@@ -324,10 +323,6 @@
 
     <ItemGroup>
         <Folder Include="ressources\textures\" />
-    </ItemGroup>
-
-    <ItemGroup>
-        <Folder Include="LoginInfo\" />
     </ItemGroup>
 
     <ItemGroup>

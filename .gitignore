@@ -69,3 +69,12 @@ Desktop.ini
 .Trash-*
 *.swp
 *.swo
+
+# Player nickname
+nickname.txt
+
+# Player settings
+settings.json
+
+# Source of Raylib, downloaded by the web version
+web/raylib-src/

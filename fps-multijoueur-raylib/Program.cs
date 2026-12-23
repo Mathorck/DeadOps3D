@@ -1,19 +1,28 @@
-﻿using DeadOpsArcade3D.Launcher;
-
 namespace DeadOpsArcade3D;
 
+using DeadOpsArcade3D.Interfaces.Services;
+using DeadOpsArcade3D.Services.Gameplay;
+using DeadOpsArcade3D.Services.Network;
+using DeadOpsArcade3D.Services.Settings;
+
+/// <summary>Starts the PC version</summary>
 internal class Program
 {
-    public const int DEFAULT_PORT = 3855;
-
-    private static void Main(string[] args)
+    private static void Main()
     {
-        ArgsVerif(args);
-        Login.Start();
-    }
+        Directory.SetCurrentDirectory(AppContext.BaseDirectory); // finds its files wherever it is started from
 
-    private static void ArgsVerif(string[] args)
-    {
-         
+        ISettingsService settings = new SettingsService();
+        IDiscoveryService discovery = new DiscoveryService();
+        GameApplication game = new(settings, new NicknameService(), new DisplayService(settings), new MapService(),
+            new ClientService(), new ServerService(discovery), discovery);
+
+        game.Open();
+        while (game.RunFrame())
+        {
+        }
+        game.Close();
+
+        if (game.IsServerOnly) Thread.Sleep(Timeout.Infinite); // the server runs in its own threads
     }
 }
