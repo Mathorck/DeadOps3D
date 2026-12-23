@@ -135,6 +135,7 @@ public class GameApplication
         IRemotePlayerService remotePlayers = new RemotePlayerService(bullets);
         IWeaponService weapon = new WeaponService(localPlayer, bullets, _client);
         IEmoteService emotes = new EmoteService();
+        IKillFeedService killFeed = new KillFeedService();
         IGameplayService gameplay = new GameplayService(_client, localPlayer, remotePlayers, weapon, bullets, emotes);
         ISoundService sound = new SoundService(bullets, localPlayer);
 
@@ -151,12 +152,15 @@ public class GameApplication
             new MapRenderable(_map, psx, lighting, visibility),
             new LedRenderable(psx, lighting)
         };
+        MiniMapRenderable miniMap = new(localPlayer);
+        PlayerListRenderable playerList = new(localPlayer, remotePlayers, _settings);
         IRenderable[] hud =
         {
             new CrosshairRenderable(),
-            new MiniMapRenderable(localPlayer),
+            miniMap,
             new HealthAndAmmoRenderable(localPlayer, _settings),
-            new PlayerListRenderable(localPlayer, remotePlayers, _settings),
+            new KillFeedRenderable(killFeed, miniMap, playerList),
+            playerList,
             new EmoteWheelRenderable(emotes),
             menu,
             new DebugInfoRenderable(localPlayer, _settings)

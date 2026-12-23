@@ -11,6 +11,9 @@ public static class UiLayout
     /// <summary>Everything is measured with this unit: the window is 100 units high, or more if it is narrow</summary>
     public static float Unit => Math.Min(GetScreenHeight(), GetScreenWidth() * 0.75f) / 100f;
 
+    /// <summary>Size of one pixel of the HUD, which is drawn for a window of 1280x720</summary>
+    public static float HudScale => Unit / 7.2f;
+
     /// <summary>Space between the content and the border of the window</summary>
     public static float Margin => MARGIN * Unit;
 
