@@ -8,52 +8,51 @@ using DeadOpsArcade3D.Models.Entities;
 /// <inheritdoc />
 public class RemotePlayerService : IRemotePlayerService
 {
-    private readonly IBulletService _bullets;
-    private readonly Dictionary<int, Player> _players = new();
-    private readonly List<int> _gone = new();
-
-    /// <summary>Creates an empty list of players</summary>
-    public RemotePlayerService(IBulletService bullets)
-    {
-        _bullets = bullets;
-    }
+    private readonly Dictionary<int, Player> _all = new();
+    private readonly Dictionary<int, Player> _players = new(); // only those with a position
 
     /// <inheritdoc />
     public IReadOnlyDictionary<int, Player> Players => _players;
 
     /// <inheritdoc />
+    public Player? Find(int id)
+    {
+        return _all.GetValueOrDefault(id);
+    }
+
+    /// <inheritdoc />
+    public void Add(DtoPlayerJoined message)
+    {
+        _all[message.Id] = new Player(message.Id, message.Nickname, message.Skin) { Kills = message.Kills, Deaths = message.Deaths };
+    }
+
+    /// <inheritdoc />
+    public void Remove(int id)
+    {
+        _all.Remove(id);
+        _players.Remove(id);
+    }
+
+    /// <inheritdoc />
     public void Apply(DtoPlayerState[] states)
     {
-        foreach (Player player in _players.Values) player.IsPresent = false;
-
         foreach (DtoPlayerState state in states)
         {
-            if (!_players.TryGetValue(state.Id, out Player? player))
+            if (Find(state.Id) is not { } player) continue;
+            if (_players.TryAdd(state.Id, player))
             {
-                _players[state.Id] = player = new Player();
                 player.Position = player.PreviousPosition = state.Position;
                 player.Feet = player.PreviousFeet = state.Feet;
             }
 
-            player.IsPresent = true;
-            player.Nickname = state.Nickname;
-            player.Skin = state.Skin;
             player.ServerPosition = state.Position;
             player.ServerFeet = state.Feet;
             player.Angle = MathF.Atan2(state.Direction.X, state.Direction.Z);
             // Keep our own counter, unless it drifts too far
-            if (player.Animation != state.Animation || Math.Abs(player.AnimationFrame - state.Frame) > 6)
+            if (player.Animation != state.Animation || Math.Abs((long)player.AnimationFrame - state.Frame) > 6)
                 player.AnimationFrame = state.Frame;
             player.Animation = state.Animation;
-
-            if (state.Fired) _bullets.Fire(state.Position, state.Direction, player);
         }
-
-        _gone.Clear();
-        foreach ((int id, Player player) in _players)
-            if (!player.IsPresent)
-                _gone.Add(id);
-        foreach (int id in _gone) _players.Remove(id);
     }
 
     /// <summary>The server sends 30 positions per second: glide from one to the next</summary>

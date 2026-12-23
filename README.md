@@ -40,6 +40,22 @@ Choisissez un pseudo au démarrage. Il est gardé pour la prochaine fois.
 ### Pour héberger une partie :
 1. Allez dans **Héberger**, donnez un nom à la partie et cliquez sur **Héberger**.
 
+### Pour héberger une partie avec Docker :
+Le conteneur contient seulement le serveur : pas de fenêtre ni de carte graphique. Il fonctionne aussi sur un processeur ARM, comme celui d'un Raspberry Pi. Dans le dossier du projet :
+```bash
+docker compose up -d --build
+```
+Le nom de la partie se change dans `compose.yaml`.
+
+- **Sous Linux**, la partie apparaît dans la liste de la page **Jouer**.
+- **Sous Windows et macOS**, Docker bloque la recherche automatique. Lancez plutôt les commandes suivantes, puis rejoignez la partie avec l'adresse IP du PC :
+  ```bash
+  docker build -t dead-ops-3d-server .
+  docker run -d -p 3855:3855 -p 3855:3855/udp dead-ops-3d-server "Nom de la partie"
+  ```
+
+Sans Docker, le jeu peut faire la même chose : `DeadOpsArcade3D --server "Nom de la partie"`.
+
 ### Pour rejoindre une partie :
 1. Les parties du réseau local apparaissent toutes seules dans **Jouer**.
 2. Cliquez sur une partie pour la rejoindre.
@@ -51,7 +67,20 @@ Si une partie n'apparaît pas, entrez l'adresse IP de l'hôte en bas de la page 
 2. Ouvrez le lien dans **Chrome** ou **Edge**, sur le même réseau que l'hôte.
 3. Si le navigateur demande l'accès au réseau local, acceptez.
 
-La version web se trouve sur <https://mathorck.github.io/fps-multijoueur-raylib/>. Elle permet de rejoindre une partie, mais pas d'en héberger une.
+La version web se trouve sur <https://mathorck.github.io/DeadOps3d/>. Elle permet de rejoindre une partie, mais pas d'en héberger une.
+
+### Sur un téléphone ou une tablette :
+La version web affiche des commandes tactiles. Tenez l'appareil à l'horizontale.
+
+- **À gauche** : joystick pour marcher ; poussez-le à fond vers l'avant pour courir.
+- **À droite** : glissez le doigt pour tourner la caméra, même depuis le bouton **Tirer**.
+- **Accroupi** reste actif jusqu'au prochain appui. Gardez le doigt sur **Scores** pour voir la liste, et sur **Emotes** pour choisir une emote.
+
+Il faut un appareil **Android**. Sur iPhone et iPad, les navigateurs interdisent à un site sécurisé de se connecter à un PC du réseau local.
+
+### Scores et emotes
+- Gardez **Tab** pour voir les éliminations et les morts de chaque joueur.
+- Gardez **E**, visez une emote avec la souris puis relâchez. Relâcher au centre annule. **Ctrl + 1 à 6** joue directement une emote.
 
 ### Personnage
 Choisissez votre personnage dans l'onglet **Personnage** du menu principal : robot, astronaute ou pieuvre. Les autres joueurs vous voient avec ce personnage.
@@ -80,7 +109,7 @@ Ce projet a été développé par l'équipe suivante :
 ## Remarques importantes
 
 - Tous les joueurs doivent être sur le **même réseau local** et utiliser la **même version** du jeu.
-- Sur le PC de l'hôte, le pare-feu doit autoriser le jeu : port **3855 en TCP** (partie) et **3856 en UDP** (liste des serveurs). Sous Windows, acceptez la demande qui s'affiche la première fois.
+- Sur le PC de l'hôte, le pare-feu doit autoriser le jeu : port **3855 en TCP et en UDP** (partie) et **3856 en UDP** (liste des serveurs). Sous Windows, acceptez la demande qui s'affiche la première fois. Si le port 3855 est bloqué en UDP, le jeu continue en TCP.
 - Certains réseaux, par exemple un Wi-Fi public ou scolaire, empêchent les PC de communiquer entre eux. Utilisez alors un autre réseau ou un câble.
 
 Amusez-vous bien et n'hésitez pas à partager vos retours !

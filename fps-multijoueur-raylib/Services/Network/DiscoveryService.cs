@@ -15,14 +15,11 @@ using DeadOpsArcade3D.Models.Settings;
 /// </summary>
 public class DiscoveryService : IDiscoveryService
 {
-    /// <summary>Increase it when the format of the game messages changes: different versions do not see each other</summary>
-    private const int VERSION = 4; // 2: skin, 3: height of the feet, 4: greeting
-
     /// <summary>Question sent by the launchers</summary>
-    internal static readonly string Query = $"DEADOPS?|{VERSION}";
+    internal static readonly string Query = $"DEADOPS?|{NetworkSettings.PROTOCOL_VERSION}";
 
     /// <summary>Start of every reply</summary>
-    internal static readonly string ReplyPrefix = $"DEADOPS!|{VERSION}|";
+    internal static readonly string ReplyPrefix = $"DEADOPS!|{NetworkSettings.PROTOCOL_VERSION}|";
 
     /// <inheritdoc />
     public void Announce(string name, int gamePort, Func<int> playerCount)

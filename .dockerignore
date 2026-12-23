@@ -1,0 +1,8 @@
+**
+!fps-multijoueur-raylib/**
+fps-multijoueur-raylib/ressources
+**/bin
+**/obj
+**/nickname.txt
+**/settings.json
+**/Errorlog.txt

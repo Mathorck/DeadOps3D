@@ -6,11 +6,25 @@ using DeadOpsArcade3D.Models.Enums;
 /// <summary>Another player, as shown on this PC</summary>
 public class Player
 {
+    /// <summary>Creates a player whose position is not known yet</summary>
+    /// <param name="id">Number given by the server</param>
+    /// <param name="nickname">Name chosen by the player</param>
+    /// <param name="skin">Character chosen by the player</param>
+    public Player(int id, string nickname, PlayerSkin skin)
+    {
+        Id = id;
+        Nickname = nickname;
+        Skin = skin;
+    }
+
+    /// <summary>Number given by the server</summary>
+    public int Id { get; }
+
     /// <summary>Name chosen by the player</summary>
-    public string Nickname { get; set; } = "";
+    public string Nickname { get; }
 
     /// <summary>Character chosen by the player</summary>
-    public PlayerSkin Skin { get; set; }
+    public PlayerSkin Skin { get; }
 
     /// <summary>Position now</summary>
     public Vector3 Position { get; set; }
@@ -30,6 +44,12 @@ public class Player
     /// <summary>Last height of the feet received</summary>
     public float ServerFeet { get; set; }
 
+    /// <summary>Number of players killed, counted by the server</summary>
+    public int Kills { get; set; }
+
+    /// <summary>Number of deaths, counted by the server</summary>
+    public int Deaths { get; set; }
+
     /// <summary>Angle the player is facing, in radians</summary>
     public float Angle { get; set; }
 
@@ -38,7 +58,4 @@ public class Player
 
     /// <summary>Frame of the animation</summary>
     public int AnimationFrame { get; set; }
-
-    /// <summary>False if the last server message did not contain this player</summary>
-    public bool IsPresent { get; set; }
 }

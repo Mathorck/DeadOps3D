@@ -33,7 +33,8 @@ public class GameSettings
         [GameAction.Jump] = new KeyBinding(KeyboardKey.Space, "Espace"),
         [GameAction.Crouch] = new KeyBinding(KeyboardKey.C, "C"),
         [GameAction.Reload] = new KeyBinding(KeyboardKey.R, "R"),
-        [GameAction.PlayerList] = new KeyBinding(KeyboardKey.Tab, "Tab")
+        [GameAction.PlayerList] = new KeyBinding(KeyboardKey.Tab, "Tab"),
+        [GameAction.Emote] = new KeyBinding(KeyboardKey.E, "E")
     };
 
     // Display

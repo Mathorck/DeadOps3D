@@ -14,7 +14,7 @@ public class PauseMenuRenderable : IRenderable
 
     /// <summary>Creates a closed menu</summary>
     /// <param name="menu">Menu whose buttons are "resume" then "quit"</param>
-    /// <param name="display">Tells when the mouse is lost</param>
+    /// <param name="display">Tells when the mouse is lost, and if there is one</param>
     public PauseMenuRenderable(SettingsMenu menu, IDisplayService display)
     {
         _display = display;
@@ -57,16 +57,17 @@ public class PauseMenuRenderable : IRenderable
     {
     }
 
-    private void Open()
+    /// <summary>Opens the menu, and gives the mouse back to the player</summary>
+    public void Open()
     {
         IsOpen = true;
-        EnableCursor();
+        if (!_display.IsTouch) EnableCursor();
     }
 
     private void Close()
     {
         IsOpen = false;
         _menu.Close();
-        DisableCursor();
+        if (!_display.IsTouch) DisableCursor();
     }
 }

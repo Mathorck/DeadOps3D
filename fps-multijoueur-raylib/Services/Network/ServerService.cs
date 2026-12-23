@@ -1,6 +1,5 @@
 namespace DeadOpsArcade3D.Services.Network;
 
-using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Net.WebSockets;
@@ -9,16 +8,18 @@ using DeadOpsArcade3D.Helpers;
 using DeadOpsArcade3D.Interfaces.Services;
 using DeadOpsArcade3D.Models.Settings;
 
-/// <summary>The server: receives the state of each player and sends it to all the others</summary>
+/// <summary>The server: accepts the players, and gives their messages to ServerGame. TCP for the events, UDP for the movements</summary>
 public class ServerService : IServerService
 {
     private const int SENDS_PER_SECOND = 30;
     private const int GREETING_TIMEOUT_MS = 5000;
     private const int MAX_REQUEST_SIZE = 8192;
 
-    private readonly ConcurrentDictionary<int, Connection> _players = new();
+    // Small, to notice quickly that a player does not read any more, for example a PC that was unplugged
+    private const int SEND_BUFFER_SIZE = 32 * 1024;
+
+    private readonly ServerGame _game = new();
     private readonly IDiscoveryService _discovery;
-    private int _clientCounter;
 
     /// <summary>Creates a stopped server</summary>
     public ServerService(IDiscoveryService discovery)
@@ -34,17 +35,25 @@ public class ServerService : IServerService
         LogHelper.Success("Server started on port " + port);
 
         new Thread(() => AcceptClients(server)) { IsBackground = true }.Start();
-        new Thread(Broadcast) { IsBackground = true }.Start();
-        _discovery.Announce(name, port, () => _players.Count);
+        UdpClient? udp = OpenUdp(port);
+        if (udp != null) new Thread(() => ReceiveDatagrams(udp)) { IsBackground = true }.Start();
+        new Thread(() => SendSnapshots(udp)) { IsBackground = true }.Start();
+        _discovery.Announce(name, port, () => _game.PlayerCount);
     }
 
     private void AcceptClients(TcpListener server)
     {
         while (true)
         {
-            TcpClient client = server.AcceptTcpClient();
-            client.NoDelay = true;
-            new Thread(() => Welcome(client)) { IsBackground = true }.Start();
+            try
+            {
+                TcpClient client = server.AcceptTcpClient();
+                new Thread(() => Welcome(client)) { IsBackground = true }.Start();
+            }
+            catch (SocketException)
+            {
+                // This player left before being accepted
+            }
         }
     }
 
@@ -54,13 +63,15 @@ public class ServerService : IServerService
         Connection? player = null;
         try
         {
+            client.NoDelay = true;
+            client.SendBufferSize = SEND_BUFFER_SIZE;
             client.GetStream().ReadTimeout = GREETING_TIMEOUT_MS;
             string first = ReadLine(client.GetStream());
-            player = first.StartsWith("GET ", StringComparison.Ordinal) ? WebConnection.Accept(client, ReadHeaders(client.GetStream()))
-                : first == NetworkSettings.PC_GREETING ? new TcpConnection(client) : null;
+            player = first.StartsWith("GET ", StringComparison.Ordinal) ? WebConnection.Accept(client, first, ReadHeaders(client.GetStream()))
+                : first == NetworkSettings.PcGreeting ? new TcpConnection(client) : null;
             client.GetStream().ReadTimeout = Timeout.Infinite;
         }
-        catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException)
+        catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException or InvalidOperationException)
         {
         }
 
@@ -93,75 +104,54 @@ public class ServerService : IServerService
         return line.ToString().TrimEnd('\r');
     }
 
-    /// <summary>Reads a player's messages and only keeps the latest one</summary>
-    private void Listen(Connection player)
+    /// <summary>Reads a player's messages until the end</summary>
+    private void Listen(Connection connection)
     {
-        int id = Interlocked.Increment(ref _clientCounter);
-        _players[id] = player;
-        LogHelper.Success($"New client connected: {id}{(player is WebConnection ? " (web)" : "")}");
+        ServerPlayer player = _game.Add(connection);
+        LogHelper.Success($"New client connected: {player.Id}{(connection is WebConnection ? " (web)" : "")}");
         try
         {
-            while (player.Read() is { } line)
-            {
-                string[] fields = line.Split(',');
-                if (fields.Length != PlayerMessage.FIELD_COUNT || line.Contains(';')) continue;
-                lock (player)
-                {
-                    player.State = fields;
-                    player.Fired |= fields[PlayerMessage.FIRED_FIELD] == "1"; // kept until the next send, otherwise a shot could be lost
-                }
-            }
+            while (player.Read() is { } message) _game.Receive(player, message);
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException or WebSocketException or InvalidOperationException)
         {
         }
-        LogHelper.Warning("Client disconnected: " + id);
-        _players.TryRemove(id, out _);
-        player.Dispose();
+        LogHelper.Warning("Client disconnected: " + player.Id);
+        _game.Remove(player);
+        connection.Dispose();
     }
 
-    /// <summary>Sends every player the state of all the others, in a single message</summary>
-    private void Broadcast()
-    {
-        using PeriodicTimer timer = new(TimeSpan.FromSeconds(1.0 / SENDS_PER_SECOND));
-        List<(int Id, string Text)> states = new();
-        StringBuilder message = new();
-
-        while (timer.WaitForNextTickAsync().AsTask().Result)
-        {
-            states.Clear();
-            foreach ((int id, Connection player) in _players)
-                lock (player)
-                {
-                    if (player.State == null) continue;
-                    player.State[PlayerMessage.FIRED_FIELD] = player.Fired ? "1" : "0";
-                    player.Fired = false;
-                    states.Add((id, id + "," + string.Join(',', player.State) + ";"));
-                }
-
-            foreach ((int id, Connection player) in _players)
-            {
-                // A player who is too slow skips this message instead of blocking everyone
-                if (!player.Sending.IsCompleted) continue;
-
-                message.Clear();
-                foreach ((int otherId, string text) in states)
-                    if (otherId != id)
-                        message.Append(text);
-                player.Sending = Send(player, message.ToString());
-            }
-        }
-    }
-
-    private static async Task Send(Connection player, string message)
+    private static UdpClient? OpenUdp(int port)
     {
         try
         {
-            await player.Send(message);
+            return new UdpClient(new IPEndPoint(IPAddress.Any, port));
         }
-        catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException or WebSocketException)
+        catch (SocketException e)
         {
-            // Disconnection is handled in Listen
+            LogHelper.Error($"The game will only use TCP: {e.SocketErrorCode}");
+            return null;
         }
+    }
+
+    private void ReceiveDatagrams(UdpClient udp)
+    {
+        while (true)
+            try
+            {
+                IPEndPoint sender = new(IPAddress.Any, 0);
+                byte[] data = udp.Receive(ref sender);
+                if (data.Length <= ClientMessage.MAX_SIZE) _game.ReceiveDatagram(Encoding.UTF8.GetString(data), sender);
+            }
+            catch (SocketException)
+            {
+                // On Windows, a player who has just left causes an error here
+            }
+    }
+
+    private void SendSnapshots(UdpClient? udp)
+    {
+        using PeriodicTimer timer = new(TimeSpan.FromSeconds(1.0 / SENDS_PER_SECOND));
+        while (timer.WaitForNextTickAsync().AsTask().Result) _game.SendSnapshots(udp);
     }
 }

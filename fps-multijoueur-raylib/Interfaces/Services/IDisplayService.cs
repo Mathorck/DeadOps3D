@@ -12,6 +12,12 @@ public interface IDisplayService
     /// <summary>True if the system took the mouse back during a game, as a browser does with Escape</summary>
     bool IsMouseLost { get; }
 
+    /// <summary>True on a phone or a tablet: there is no mouse and no keyboard</summary>
+    bool IsTouch { get; }
+
+    /// <summary>True if this browser refuses every connection to a PC of the network, as all those of an iPhone do from a secure page</summary>
+    bool IsNetworkBlocked { get; }
+
     /// <summary>Opens the window and the sound</summary>
     void Open();
 

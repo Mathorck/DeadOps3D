@@ -28,5 +28,8 @@ public enum GameAction
     Reload,
 
     /// <summary>Shows the list of players</summary>
-    PlayerList
+    PlayerList,
+
+    /// <summary>Opens the emote wheel while the key is held</summary>
+    Emote
 }

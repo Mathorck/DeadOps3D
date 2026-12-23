@@ -55,6 +55,7 @@ public class LocalPlayerService : ILocalPlayerService
     public void Spawn(IEnumerable<Vector3> others)
     {
         Player.Health = LocalPlayer.MAX_HEALTH;
+        Player.LastAttackerId = null;
         Player.Position = Player.PreviousPosition = ChooseSpawnPoint(others.ToArray());
         Player.Feet = _verticalSpeed = 0;
         _eyes = STAND_EYES;
@@ -118,6 +119,7 @@ public class LocalPlayerService : ILocalPlayerService
     public void Animate(in PlayerInput input)
     {
         _punchTimer.Update(GameplayService.STEP);
+        if (input.Emote != null) _punchTimer.Reset(); // an emote right after a shot must be seen
 
         AnimationState animation;
         bool crouching = Player.IsCrouching && Player.IsOnGround;

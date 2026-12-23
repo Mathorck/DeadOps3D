@@ -48,8 +48,17 @@ public class LocalPlayer
     /// <summary>Health left</summary>
     public float Health { get; set; } = MAX_HEALTH;
 
+    /// <summary>Id of the last player whose bullet hurt this one, null if there is none since the last start</summary>
+    public int? LastAttackerId { get; set; }
+
     /// <summary>Bullets left in the magazine</summary>
     public int Ammo { get; set; } = MAGAZINE_SIZE;
+
+    /// <summary>Number of players killed, counted by the server</summary>
+    public int Kills { get; set; }
+
+    /// <summary>Number of deaths, counted by the server</summary>
+    public int Deaths { get; set; }
 
     /// <summary>Animation the other players see</summary>
     public AnimationState Animation { get; set; } = AnimationState.Idle;
