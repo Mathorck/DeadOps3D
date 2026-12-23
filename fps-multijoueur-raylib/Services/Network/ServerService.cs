@@ -14,7 +14,8 @@ public class ServerService : IServerService
     private const int SENDS_PER_SECOND = 30;
     private const int GREETING_TIMEOUT_MS = 5000;
     private const int MAX_REQUEST_SIZE = 8192;
-    private const int MAX_CONNECTIONS = 32; // each one uses a thread, and strangers can reach an online server
+    private const int MAX_PLAYERS = 32;
+    private const int MAX_CONNECTIONS = 2 * MAX_PLAYERS; // each one uses a thread, and strangers can reach an online server
 
     // Small, to notice quickly that a player does not read any more, for example a PC that was unplugged
     private const int SEND_BUFFER_SIZE = 32 * 1024;
@@ -75,8 +76,10 @@ public class ServerService : IServerService
             client.SendBufferSize = SEND_BUFFER_SIZE;
             client.GetStream().ReadTimeout = GREETING_TIMEOUT_MS;
             string first = ReadLine(client.GetStream());
-            player = first.StartsWith("GET ", StringComparison.Ordinal) ? WebConnection.Accept(client, first, ReadHeaders(client.GetStream()))
-                : first == NetworkSettings.PcGreeting ? new TcpConnection(client) : null;
+            List<string> headers = first.StartsWith("GET ", StringComparison.Ordinal) ? ReadHeaders(client.GetStream()) : new List<string>();
+            if (first.StartsWith($"GET {NetworkSettings.STATUS_PATH} ", StringComparison.Ordinal)) SendStatus(client.GetStream());
+            else if (_game.PlayerCount < MAX_PLAYERS)
+                player = headers.Count > 0 ? WebConnection.Accept(client, first, headers) : first == NetworkSettings.PcGreeting ? new TcpConnection(client) : null;
             client.GetStream().ReadTimeout = Timeout.Infinite;
         }
         catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException or InvalidOperationException)
@@ -86,6 +89,14 @@ public class ServerService : IServerService
         if (player == null) client.Dispose();
         else Listen(player);
         Interlocked.Decrement(ref _connectionCount);
+    }
+
+    /// <summary>Any web site can read it: the web version is not at the same address as the server</summary>
+    private void SendStatus(NetworkStream stream)
+    {
+        string status = ServerStatusService.Write(_game.PlayerCount);
+        stream.Write(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: no-store\r\n" +
+                                             $"Connection: close\r\nContent-Length: {status.Length}\r\n\r\n{status}"));
     }
 
     private static List<string> ReadHeaders(NetworkStream stream)

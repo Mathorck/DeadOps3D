@@ -25,6 +25,7 @@ public class LauncherScreen : IScreen
 
     private readonly IDisplayService _display;
     private readonly IClientService _client;
+    private readonly IServerStatusService _mainServer;
     private readonly IServerService? _server;
     private readonly IDiscoverySearch? _search;
     private readonly SettingsMenu _settingsMenu;
@@ -70,11 +71,13 @@ public class LauncherScreen : IScreen
     /// <param name="title">Name of the game</param>
     /// <param name="message">Message to show first, empty if there is none</param>
     /// <param name="address">Address already known, given by the link of the web version</param>
+    /// <param name="mainServer">State of the main server</param>
     public LauncherScreen(IDisplayService display, INicknameService nickname, IClientService client, IServerService? server,
         IDiscoveryService? discovery, SettingsMenu settingsMenu, SkinSelector skinSelector, LauncherScene scene, TitleSign title,
-        string message, string address)
+        string message, string address, IServerStatusService mainServer)
     {
         _display = display;
+        _mainServer = mainServer;
         _client = client;
         _server = server;
         _search = discovery?.StartSearch();
@@ -244,7 +247,7 @@ public class LauncherScreen : IScreen
         Rectangle content = DrawPanel("Jouer");
         Rectangle direct = new(content.X, content.Y + content.Height - 8 * unit, content.Width, 8 * unit);
         bool isClickable = DrawAddress(direct) | DrawJoinMain(content);
-        content.Y += 12 * unit;
+        content.Y += 15.5f * unit;
         UiText.Draw("Parties sur le réseau", content.X, content.Y, TEXT_SIZE * unit, UiColors.Dim);
         content.Y += 5 * unit;
         UiText.Draw("Ou entrez l'adresse du PC hôte", content.X, direct.Y - 4.5f * unit, TEXT_SIZE * unit, UiColors.Dim);
@@ -279,7 +282,7 @@ public class LauncherScreen : IScreen
         float unit = UiLayout.Unit;
         Rectangle content = DrawPanel("Jouer");
         bool isClickable = DrawJoinMain(content);
-        content.Y += 13 * unit;
+        content.Y += 16.5f * unit;
         UiText.Draw("Ou entrez l'adresse du PC hôte", content.X, content.Y, TEXT_SIZE * unit, UiColors.Dim);
         _address.IsActive = true; // always, there is only one field
         isClickable |= DrawAddress(new Rectangle(content.X, content.Y + 5 * unit, content.Width, 8 * unit));
@@ -296,6 +299,19 @@ public class LauncherScreen : IScreen
         float unit = UiLayout.Unit;
         _joinMain.Area = content with { Height = 9 * unit };
         _joinMain.Draw();
+
+        _mainServer.Update();
+        (string text, Color color) = _mainServer.State switch
+        {
+            ServerState.Online => (_mainServer.PlayerCount == 1 ? "En ligne, 1 joueur" : $"En ligne, {_mainServer.PlayerCount} joueurs", UiColors.Green),
+            ServerState.OtherVersion => ("En ligne, avec une autre version du jeu", UiColors.Orange),
+            ServerState.Offline => ("Hors ligne", UiColors.Error),
+            _ => ("Vérification...", UiColors.Dim)
+        };
+        float radius = 0.9f * unit, y = content.Y + 11.7f * unit;
+        DrawCircleV(new Vector2(content.X + radius, y), 1.7f * radius, ColorAlpha(color, 0.25f)); // light around the dot
+        DrawCircleV(new Vector2(content.X + radius, y), radius, color);
+        UiText.Draw(text, content.X + 3 * unit, y - SMALL_SIZE * unit / 2, SMALL_SIZE * unit, UiColors.Text);
         if (_joinMain.IsClicked) Join(NetworkSettings.ONLINE_HOST);
         return _joinMain.CheckCollision(GetMousePosition());
     }

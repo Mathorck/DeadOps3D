@@ -72,6 +72,8 @@ Si une partie n'apparaît pas, entrez l'adresse IP de l'hôte en bas de la page 
 ### Pour jouer sur le serveur principal :
 Dans **Jouer**, cliquez sur **Rejoindre le serveur principal**. Il fonctionne depuis n'importe où, sur PC comme dans un navigateur, iPhone et Firefox compris. Son adresse est dans `NetworkSettings.ONLINE_HOST`.
 
+Le point sous le bouton indique si le serveur est en ligne, avec le nombre de joueurs. Un serveur accepte 32 joueurs au plus.
+
 ### Pour jouer dans un navigateur :
 1. Sur le PC qui héberge, allez dans **Héberger** et cliquez sur **Copier le lien**, puis envoyez ce lien aux joueurs.
 2. Ouvrez le lien dans **Chrome** ou **Edge**, sur le même réseau que l'hôte.

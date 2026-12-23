@@ -5,6 +5,7 @@ using DeadOpsArcade3D.Graphics;
 using DeadOpsArcade3D.Interfaces;
 using DeadOpsArcade3D.Interfaces.Services;
 using DeadOpsArcade3D.Models.Enums;
+using DeadOpsArcade3D.Models.Settings;
 using DeadOpsArcade3D.Renderables;
 using DeadOpsArcade3D.Renderables.Hud;
 using DeadOpsArcade3D.Renderables.Widgets;
@@ -12,6 +13,7 @@ using DeadOpsArcade3D.Renderables.World;
 using DeadOpsArcade3D.Screens;
 using DeadOpsArcade3D.Services.Audio;
 using DeadOpsArcade3D.Services.Gameplay;
+using DeadOpsArcade3D.Services.Network;
 using static Raylib_cs.Raylib;
 
 /// <summary>
@@ -28,6 +30,7 @@ public class GameApplication
     private readonly IServerService? _server;
     private readonly IDiscoveryService? _discovery;
     private readonly string _address;
+    private readonly IServerStatusService _mainServer = new ServerStatusService($"https://{NetworkSettings.ONLINE_HOST}");
     private readonly ITouchInputService _touch;
     private IScreen? _screen;
 
@@ -117,7 +120,7 @@ public class GameApplication
     {
         (LauncherScene scene, TitleSign title) = OpenScene();
         return new LauncherScreen(_display, _nickname, _client, _server, _discovery, new SettingsMenu(_settings, _display),
-            new SkinSelector(_settings, scene), scene, title, message, _address);
+            new SkinSelector(_settings, scene), scene, title, message, _address, _mainServer);
     }
 
     private (LauncherScene Scene, TitleSign Title) OpenScene()

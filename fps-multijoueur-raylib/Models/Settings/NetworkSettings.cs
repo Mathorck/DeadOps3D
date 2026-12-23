@@ -18,6 +18,9 @@ public static class NetworkSettings
     /// <summary>Public server, behind a reverse proxy that gives it a secure address</summary>
     public const string ONLINE_HOST = "deadops.mmonnier.me";
 
+    /// <summary>Path that gives the state of a server, without joining it</summary>
+    public const string STATUS_PATH = "/status";
+
     /// <summary>Address of the web version</summary>
     public const string WEB_URL = "https://mathorck.github.io/DeadOps3D/";
 
