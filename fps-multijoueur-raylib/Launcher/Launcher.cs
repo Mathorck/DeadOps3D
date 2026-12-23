@@ -8,7 +8,7 @@ namespace DeadOpsArcade3D.Launcher;
 
 public class Launcher
 {
-    #region Boutons
+    #region Buttons
 
     private static Rectangle recBack = new(0, 0, GetScreenWidth() / 15, GetScreenHeight() / 15);
 
@@ -16,11 +16,11 @@ public class Launcher
 
     private static LauncherPage currentPage = LauncherPage.Play;
 
-    public static int FONT_SIZE = GetScreenWidth() / 50, NB_SERVER_AFFICHER = 10;
+    public static int FONT_SIZE = GetScreenWidth() / 50, MAX_SERVERS_SHOWN = 10;
 
-    private static readonly float BTN_HEBERGER_WIDTH = CalculateButtonWidth(TEXT_HEBERGER);
+    private static readonly float BTN_HOST_WIDTH = CalculateButtonWidth(TEXT_HOST);
 
-    private static float BTN_HEBERGER_HEIGHT = (int)(FONT_SIZE * 1.5),
+    private static float BTN_HOST_HEIGHT = (int)(FONT_SIZE * 1.5),
         BTN_PLAY_WIDTH = CalculateButtonWidth(TEXT_PLAY);
 
     private static readonly float BTN_PLAY_HEIGHT = FONT_SIZE * 2;
@@ -30,17 +30,17 @@ public class Launcher
     public static int spaceBetweenServer = GetScreenHeight() / 75;
 
     /// <summary>
-    ///     Définitions des boutons pour l'interface utilisateur
+    ///     Buttons of the user interface
     /// </summary>
     private static readonly Rectangle btnPlay = CreateButton(TEXT_PLAY);
 
-    private static readonly Rectangle btnHeberger = CreateButton(TEXT_HEBERGER, btnPlay.X - BTN_HEBERGER_WIDTH);
+    private static readonly Rectangle btnHost = CreateButton(TEXT_HOST, btnPlay.X - BTN_HOST_WIDTH);
 
-    /// <summary>Message affiché en bas des pages, par exemple si une connexion a échoué</summary>
-    public static string Erreur = "";
+    /// <summary>Message shown at the bottom of the pages, for example when a connection failed</summary>
+    public static string Error = "";
 
     /// <summary>
-    ///     Initialise le launcher
+    ///     Starts the launcher
     /// </summary>
     public static void Init()
     {
@@ -51,21 +51,21 @@ public class Launcher
         bool joinServer = false;
         string joinIp = "127.0.0.1";
         int joinPort = Program.DEFAULT_PORT;
-        string ip = "";
+        string serverName = "";
 
-        using Decouverte.Recherche recherche = new();
+        using Discovery.Search search = new();
 
         while (!WindowShouldClose() && !close)
         {
             ClearBackground(Color.RayWhite);
             switch (currentPage)
             {
-                case LauncherPage.Heberger:
-                    Heberger(ref ip, ref close, ref joinServer);
+                case LauncherPage.Host:
+                    Host(ref serverName, ref close, ref joinServer);
                     break;
 
                 case LauncherPage.Play:
-                    Play(recherche, ref joinIp, ref joinPort, ref close, ref joinServer);
+                    Play(search, ref joinIp, ref joinPort, ref close, ref joinServer);
                     break;
 
                 default:
@@ -75,41 +75,41 @@ public class Launcher
         }
 
         CloseWindow();
-        recherche.Dispose();
+        search.Dispose();
 
         if (joinServer)
             Client.StartClient(joinIp, joinPort);
     }
 
     /// <summary>
-    ///     Dessine les boutons du haut en fonction de la page active
+    ///     Draws the top buttons depending on the active page
     /// </summary>
-    /// <param name="BtnActive">Texte du bouton actif</param>
-    /// <returns>Hauteur du menu supérieur</returns>
+    /// <param name="BtnActive">Text of the active button</param>
+    /// <returns>Height of the top menu</returns>
     private static int TopButtons(string BtnActive)
     {
         if (BtnActive == TEXT_PLAY)
         {
             DrawButton(btnPlay, Color.Red, TEXT_PLAY);
-            DrawButton(btnHeberger, Color.Gray, TEXT_HEBERGER);
+            DrawButton(btnHost, Color.Gray, TEXT_HOST);
         }
-        else if (BtnActive == TEXT_HEBERGER)
+        else if (BtnActive == TEXT_HOST)
         {
             DrawButton(btnPlay, Color.Gray, TEXT_PLAY);
-            DrawButton(btnHeberger, Color.Red, TEXT_HEBERGER);
+            DrawButton(btnHost, Color.Red, TEXT_HOST);
         }
 
         if (CheckCollisionPointRec(GetMousePosition(), btnPlay) ||
-            CheckCollisionPointRec(GetMousePosition(), btnHeberger))
+            CheckCollisionPointRec(GetMousePosition(), btnHost))
         {
             SetMouseCursor(MouseCursor.PointingHand);
             if (CheckCollisionPointRec(GetMousePosition(), btnPlay) && IsMouseButtonDown(MouseButton.Left))
             {
                 currentPage = LauncherPage.Play;
             }
-            else if (CheckCollisionPointRec(GetMousePosition(), btnHeberger) && IsMouseButtonDown(MouseButton.Left))
+            else if (CheckCollisionPointRec(GetMousePosition(), btnHost) && IsMouseButtonDown(MouseButton.Left))
             {
-                currentPage = LauncherPage.Heberger;
+                currentPage = LauncherPage.Host;
             }
         }
         else
@@ -124,41 +124,41 @@ public class Launcher
         Color.Black, Color.Black, Color.LightGray, Color.Black, Color.Red, false);
 
     /// <summary>
-    ///     Affiche la page "Jouer"
+    ///     Shows the "Jouer" (play) page
     /// </summary>
-    /// <param name="close">Indicateur pour fermer la fenêtre</param>
-    private static void Play(Decouverte.Recherche recherche, ref string joinIp, ref int joinPort, ref bool close, ref bool joinServer)
+    /// <param name="close">Set to true to close the window</param>
+    private static void Play(Discovery.Search search, ref string joinIp, ref int joinPort, ref bool close, ref bool joinServer)
     {
         BeginDrawing();
         TopButtons(TEXT_PLAY);
 
         MouseCursor mouseCursor = MouseCursor.Default;
 
-        ServeurTrouve[] serveurs = recherche.Serveurs;
-        for (int i = 0; i < Math.Min(serveurs.Length, NB_SERVER_AFFICHER); i++)
+        FoundServer[] servers = search.Servers;
+        for (int i = 0; i < Math.Min(servers.Length, MAX_SERVERS_SHOWN); i++)
         {
-            ServerObject ligne = new(serveurs[i], i);
-            ligne.Draw();
+            ServerObject row = new(servers[i], i);
+            row.Draw();
 
-            if (ligne.CheckCollision(GetMousePosition()))
+            if (row.CheckCollision(GetMousePosition()))
             {
                 mouseCursor = MouseCursor.PointingHand;
                 if (IsMouseButtonPressed(MouseButton.Left))
                 {
                     close = true;
                     joinServer = true;
-                    joinIp = serveurs[i].Ip;
-                    joinPort = serveurs[i].Port;
+                    joinIp = servers[i].Ip;
+                    joinPort = servers[i].Port;
                 }
             }
         }
 
-        if (serveurs.Length == 0)
+        if (servers.Length == 0)
         {
-            string texte = "Recherche de parties sur le réseau" + new string('.', (int)(GetTime() * 2) % 4);
-            DrawText(texte, (GetScreenWidth() - MeasureText(texte, FONT_SIZE)) / 2, GetScreenHeight() / 3, FONT_SIZE, Color.Gray);
+            string text = "Recherche de parties sur le réseau" + new string('.', (int)(GetTime() * 2) % 4);
+            DrawText(text, (GetScreenWidth() - MeasureText(text, FONT_SIZE)) / 2, GetScreenHeight() / 3, FONT_SIZE, Color.Gray);
         }
-        DessinerErreur();
+        DrawError();
         directJoin.Draw();
         if (directJoin.CheckCollision(GetMousePosition()))
         {
@@ -190,31 +190,31 @@ public class Launcher
     private static bool serverOnly = false;
 
     /// <summary>
-    ///     Affiche la page "Heberger"
+    ///     Shows the "Heberger" (host) page
     /// </summary>
-    /// <param name="ip">Entrée de l'adresse IP du serveur</param>
+    /// <param name="serverName">Name typed for the server</param>
     /// <param name="close"></param>
     /// <param name="joinServer"></param>
-    private static void Heberger(ref string ip, ref bool close, ref bool joinServer)
+    private static void Host(ref string serverName, ref bool close, ref bool joinServer)
     {
         Rectangle textBox = new(GetScreenWidth() * 0.5f - 500, GetScreenHeight() * 0.5f - 25, 1000, 50);
         int framesCounter = 0;
         int key = GetCharPressed();
 
-        if (key >= 32 && key <= 125 && ip.Count() < MAX_INPUT_CHARS_NAME)
-            ip += (char)key; // Ajouter un caractère à la chaîne
+        if (key >= 32 && key <= 125 && serverName.Count() < MAX_INPUT_CHARS_NAME)
+            serverName += (char)key; // Add a character
 
         if (IsKeyPressed(KeyboardKey.Backspace))
-            if (ip.Count() > 0)
-                ip = ip.Substring(0, ip.Count() - 1); // Supprimer le dernier caractère
+            if (serverName.Count() > 0)
+                serverName = serverName.Substring(0, serverName.Count() - 1); // Remove the last character
 
         framesCounter++;
 
         BeginDrawing();
         ClearBackground(Color.RayWhite);
 
-        TopButtons(TEXT_HEBERGER);
-        DessinerErreur();
+        TopButtons(TEXT_HOST);
+        DrawError();
 
         DrawText(
             "ENTREZ LE NOM DU SERVEUR",
@@ -227,20 +227,20 @@ public class Launcher
         DrawRectangleRec(textBox, Color.LightGray);
         DrawRectangleLines((int)textBox.X, (int)textBox.Y, (int)textBox.Width, (int)textBox.Height, Color.Red);
 
-        DrawText(ip, (int)textBox.X + 5, (int)textBox.Y + 8, 40, Color.Maroon);
+        DrawText(serverName, (int)textBox.X + 5, (int)textBox.Y + 8, 40, Color.Maroon);
 
         DrawText(
-            $"CARACTÈRES ENTRÉS : {ip.Count()}/{MAX_INPUT_CHARS_NAME}",
-            GetScreenWidth() / 2 - MeasureText($"CARACTÈRES ENTRÉS : {ip.Count()}/{MAX_INPUT_CHARS_NAME}", 20) / 2,
+            $"CARACTÈRES ENTRÉS : {serverName.Count()}/{MAX_INPUT_CHARS_NAME}",
+            GetScreenWidth() / 2 - MeasureText($"CARACTÈRES ENTRÉS : {serverName.Count()}/{MAX_INPUT_CHARS_NAME}", 20) / 2,
             GetScreenHeight() / 2 - 20 / 2 + 50,
             20,
             Color.DarkGray
         );
 
-        if (ip.Count() < MAX_INPUT_CHARS_NAME)
+        if (serverName.Count() < MAX_INPUT_CHARS_NAME)
         {
             if (framesCounter / 20 % 2 == 0)
-                DrawText("_", (int)textBox.X + 8 + MeasureText(ip, 40), (int)textBox.Y + 12, 40, Color.Maroon);
+                DrawText("_", (int)textBox.X + 8 + MeasureText(serverName, 40), (int)textBox.Y + 12, 40, Color.Maroon);
         }
         else
         {
@@ -249,7 +249,7 @@ public class Launcher
                 GetScreenHeight() / 2 - 300, 20, Color.Gray);
         }
         
-        // srvOnly
+        // Server only
         if (serverOnly)
             DrawRectangleRec(serverOnlyRec, Color.Blue);
         DrawRectangleLines((int)serverOnlyRec.X, (int)serverOnlyRec.Y, (int)serverOnlyRec.Width, (int)serverOnlyRec.Height, Color.Black);
@@ -262,14 +262,14 @@ public class Launcher
 
         if (IsKeyPressed(KeyboardKey.Enter))
         {
-            string nom = string.IsNullOrWhiteSpace(ip) ? $"Partie de {Player.Nom}" : ip;
+            string name = string.IsNullOrWhiteSpace(serverName) ? $"Partie de {Player.Name}" : serverName;
             try
             {
-                Server.StartServer(Program.DEFAULT_PORT, nom);
+                Server.StartServer(Program.DEFAULT_PORT, name);
             }
             catch (SocketException)
             {
-                Erreur = "Impossible d'héberger : une partie est déjà ouverte sur ce PC";
+                Error = "Impossible d'héberger : une partie est déjà ouverte sur ce PC";
                 return;
             }
 
@@ -278,22 +278,22 @@ public class Launcher
             if (serverOnly)
             {
                 CloseWindow();
-                Thread.Sleep(Timeout.Infinite); // le serveur tourne dans ses propres threads
+                Thread.Sleep(Timeout.Infinite); // the server runs in its own threads
             }
         }
     }
 
-    private static void DessinerErreur()
+    private static void DrawError()
     {
-        DrawText(Erreur, (GetScreenWidth() - MeasureText(Erreur, FONT_SIZE)) / 2, GetScreenHeight() * 3 / 4, FONT_SIZE, Color.Red);
+        DrawText(Error, (GetScreenWidth() - MeasureText(Error, FONT_SIZE)) / 2, GetScreenHeight() * 3 / 4, FONT_SIZE, Color.Red);
     }
 
     /// <summary>
-    ///     Dessine un bouton avec un texte
+    ///     Draws a button with a text
     /// </summary>
-    /// <param name="button">Rectangle du bouton</param>
-    /// <param name="color">Couleur du bouton</param>
-    /// <param name="text">Texte du bouton</param>
+    /// <param name="button">Rectangle of the button</param>
+    /// <param name="color">Colour of the button</param>
+    /// <param name="text">Text of the button</param>
     private static void DrawButton(Rectangle button, Color color, string text)
     {
         DrawRectangleRec(button, color);
@@ -307,21 +307,21 @@ public class Launcher
     }
 
     /// <summary>
-    ///     Calcule la largeur du bouton en fonction du texte
+    ///     Computes the width of the button from its text
     /// </summary>
-    /// <param name="text">Texte du bouton</param>
-    /// <returns>Largeur du bouton</returns>
+    /// <param name="text">Text of the button</param>
+    /// <returns>Width of the button</returns>
     private static float CalculateButtonWidth(string text)
     {
         return MeasureText(text, FONT_SIZE) + 2 * FONT_SIZE;
     }
 
     /// <summary>
-    ///     Crée un rectangle pour un bouton
+    ///     Creates the rectangle of a button
     /// </summary>
-    /// <param name="text">Texte du bouton</param>
-    /// <param name="xPosition">Position X optionnelle</param>
-    /// <returns>Rectangle pour le bouton</returns>
+    /// <param name="text">Text of the button</param>
+    /// <param name="xPosition">Optional X position</param>
+    /// <returns>Rectangle of the button</returns>
     private static Rectangle CreateButton(string text, float xPosition = -1)
     {
         return new Rectangle(
@@ -332,15 +332,15 @@ public class Launcher
         );
     }
 
-    #region Constantes
+    #region Constants
 
     /// <summary>
-    ///     Textes des boutons et autres constantes
+    ///     Button texts and other constants
     /// </summary>
-    private const string TEXT_HEBERGER = "Heberger", TEXT_PLAY = "Jouer"; // ↩
+    private const string TEXT_HOST = "Heberger", TEXT_PLAY = "Jouer"; // ↩
 
 
-    private const int MAX_INPUT_CHARS_NAME = Decouverte.LONGUEUR_NOM;
+    private const int MAX_INPUT_CHARS_NAME = Discovery.MAX_NAME_LENGTH;
 
     #endregion
 }

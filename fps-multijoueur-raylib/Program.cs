@@ -9,7 +9,7 @@ internal class Program
     private static void Main(string[] args)
     {
         ArgsVerif(args);
-        ChoixPseudo.Start();
+        NicknameScreen.Start();
     }
 
     private static void ArgsVerif(string[] args)

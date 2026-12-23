@@ -3,17 +3,17 @@
 public enum AnimationState
 {
     Emote,
-    Mort,
+    Death,
     Idle,
-    Sauter,
-    Non,
-    Taper,
-    Courir,
-    Assis,
-    SeLever,
-    Pouce,
-    Marcher,
-    SauterMario,
-    Salut,
-    Oui
+    Jump,
+    No,
+    Punch,
+    Run,
+    Sit,
+    StandUp,
+    ThumbsUp,
+    Walk,
+    WalkJump,
+    Wave,
+    Yes
 }

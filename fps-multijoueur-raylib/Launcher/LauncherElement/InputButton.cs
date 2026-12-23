@@ -4,7 +4,7 @@ using static Raylib_cs.Raylib;
 namespace DeadOpsArcade3D.Launcher.LauncherElement;
 
 /// <summary>
-///     Représente un bouton d'entrée utilisateur pour saisir du texte.
+///     A text input field.
 /// </summary>
 public class InputButton
 {
@@ -23,18 +23,18 @@ public class InputButton
     public string text;
 
     /// <summary>
-    ///     Constructeur pour créer un bouton d'entrée utilisateur.
+    ///     Creates a text input field.
     /// </summary>
-    /// <param name="rectangle">La zone de saisie du texte.</param>
-    /// <param name="text">Le texte affiché sur le bouton.</param>
-    /// <param name="maxInputChar">Le nombre maximal de caractères que l'utilisateur peut saisir.</param>
-    /// <param name="backColor">Couleur du fond du bouton.</param>
-    /// <param name="fontColor">Couleur du texte du bouton.</param>
-    /// <param name="borderColor">Couleur de la bordure du bouton.</param>
-    /// <param name="backColorActive">Couleur du fond du bouton lorsqu'il est actif.</param>
-    /// <param name="fontColorActive">Couleur du texte du bouton lorsqu'il est actif.</param>
-    /// <param name="borderColorActive">Couleur de la bordure du bouton lorsqu'il est actif.</param>
-    /// <param name="isSecret">Indique si le texte doit être masqué (mot de passe).</param>
+    /// <param name="rectangle">Area of the field.</param>
+    /// <param name="text">Label shown next to the field.</param>
+    /// <param name="maxInputChar">Maximum number of characters the user can type.</param>
+    /// <param name="backColor">Background colour.</param>
+    /// <param name="fontColor">Text colour.</param>
+    /// <param name="borderColor">Border colour.</param>
+    /// <param name="backColorActive">Background colour when active.</param>
+    /// <param name="fontColorActive">Text colour when active.</param>
+    /// <param name="borderColorActive">Border colour when active.</param>
+    /// <param name="isSecret">Whether the text must be hidden (password).</param>
     public InputButton(Rectangle rectangle, string text, int maxInputChar, Color backColor, Color fontColor,
         Color borderColor, Color backColorActive, Color fontColorActive, Color borderColorActive, bool isSecret)
     {
@@ -52,10 +52,10 @@ public class InputButton
     }
 
     /// <summary>
-    ///     Vérifie si la position de la souris est dans la zone du bouton.
+    ///     Checks whether the mouse is over the field.
     /// </summary>
-    /// <param name="mousePosition">Position actuelle de la souris.</param>
-    /// <returns>Vrai si la souris est dans la zone du bouton, sinon faux.</returns>
+    /// <param name="mousePosition">Current mouse position.</param>
+    /// <returns>True if the mouse is over the field, otherwise false.</returns>
     public bool CheckCollision(Vector2 mousePosition)
     {
         isActive = CheckCollisionPointRec(mousePosition, rectangle);
@@ -63,17 +63,17 @@ public class InputButton
     }
 
     /// <summary>
-    ///     Ajoute un caractère à l'input texte si la limite n'est pas atteinte.
+    ///     Adds a character if the limit has not been reached.
     /// </summary>
-    /// <param name="caractere">Le caractère à ajouter.</param>
-    public void AddChar(char caractere)
+    /// <param name="character">The character to add.</param>
+    public void AddChar(char character)
     {
         if (inputText.Length < maxInputChar)
-            inputText += caractere;
+            inputText += character;
     }
 
     /// <summary>
-    ///     Supprime un caractère du texte d'entrée.
+    ///     Removes the last character.
     /// </summary>
     public void RemoveChar()
     {
@@ -82,11 +82,11 @@ public class InputButton
     }
 
     /// <summary>
-    ///     Dessine le bouton et le texte sur l'écran en fonction de son état (actif ou non).
+    ///     Draws the field and its text depending on its state (active or not).
     /// </summary>
     public void Draw()
     {
-        // Dessiner en fonction de l'état actif du bouton
+        // Draw depending on the active state
         if (!isSecret)
         {
             DrawButton();
@@ -103,7 +103,7 @@ public class InputButton
                 isActive ? fontColorActive : fontColor);
         }
 
-        // Afficher la limite de caractères
+        // Show the character limit
         DrawText($"{inputText.Length}/{maxInputChar}",
             (int)(rectangle.X + rectangle.Width + Launcher.FONT_SIZE),
             (int)(rectangle.Y + rectangle.Height / 2 - Launcher.FONT_SIZE / 2),
@@ -113,9 +113,9 @@ public class InputButton
     }
 
     /// <summary>
-    ///     Dessine les bordures du bouton.
+    ///     Draws the border of the field.
     /// </summary>
-    /// <param name="Thick">L'épaisseur des bordures du bouton.</param>
+    /// <param name="Thick">Border thickness.</param>
     public void DrawBorder(float Thick)
     {
         Color borderColorToUse = isActive ? borderColorActive : borderColor;
@@ -123,7 +123,7 @@ public class InputButton
     }
 
     /// <summary>
-    ///     Dessine le fond du bouton avec le texte associé.
+    ///     Draws the background of the field and its label.
     /// </summary>
     private void DrawButton()
     {

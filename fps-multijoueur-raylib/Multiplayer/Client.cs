@@ -8,26 +8,26 @@ using DeadOpsArcade3D.Game.GameElement;
 
 namespace DeadOpsArcade3D.Multiplayer;
 
-/// <summary>Un autre joueur, comme décrit par le serveur</summary>
-public readonly record struct EtatJoueur(int Id, Vector3 Position, Vector3 Direction, string Pseudo, bool Tir, int Anim, int Frame);
+/// <summary>Another player, as described by the server</summary>
+public readonly record struct PlayerState(int Id, Vector3 Position, Vector3 Direction, string Nickname, bool Fired, int Anim, int Frame);
 
 /// <summary>
-///     Messages, un par ligne :
-///     client vers serveur : x,y,z,dx,dy,dz,pseudo,tir,anim,frame
-///     serveur vers client : id,x,y,z,dx,dy,dz,pseudo,tir,anim,frame;id,x,y,...
+///     Messages, one per line:
+///     client to server: x,y,z,dx,dy,dz,nickname,fired,anim,frame
+///     server to client: id,x,y,z,dx,dy,dz,nickname,fired,anim,frame;id,x,y,...
 /// </summary>
 internal class Client
 {
-    private static readonly ConcurrentQueue<EtatJoueur[]> recus = new();
+    private static readonly ConcurrentQueue<PlayerState[]> received = new();
     private static readonly StringBuilder message = new();
     private static TcpClient client = new();
-    private static StreamWriter? sortie;
+    private static StreamWriter? output;
     private static bool sendFire;
 
     /// <summary>
-    ///     Cela démmarre le Jeu
+    ///     Connects to a server and starts the game
     /// </summary>
-    /// <param name="host">Adresse Ip du serveur</param>
+    /// <param name="host">IP address of the server</param>
     /// <param name="port"></param>
     public static void StartClient(string host, int port)
     {
@@ -40,94 +40,94 @@ internal class Client
         catch (Exception e)
         {
             ConsoleError($"Failed to connect to {host} \n{e}");
-            Launcher.Launcher.Erreur = $"Connexion impossible à {host}";
+            Launcher.Launcher.Error = $"Connexion impossible à {host}";
             Launcher.Launcher.Init();
             return;
         }
-        ConsoleSuccess("Connecté au serveur");
-        sortie = new StreamWriter(client.GetStream(), new UTF8Encoding(false)) { AutoFlush = false };
+        ConsoleSuccess("Connected to the server");
+        output = new StreamWriter(client.GetStream(), new UTF8Encoding(false)) { AutoFlush = false };
 
         new Thread(ReceiveMessages) { IsBackground = true }.Start();
 
         GameLoop.StartGame();
     }
 
-    /// <summary>Lit les messages du serveur dans un autre thread. Ils sont appliqués par la logique du jeu</summary>
+    /// <summary>Reads the server messages in another thread. They are applied by the game logic</summary>
     private static void ReceiveMessages()
     {
         try
         {
-            using StreamReader entree = new(client.GetStream(), Encoding.UTF8);
-            while (entree.ReadLine() is { } ligne)
-                recus.Enqueue(Lire(ligne));
+            using StreamReader input = new(client.GetStream(), Encoding.UTF8);
+            while (input.ReadLine() is { } line)
+                received.Enqueue(Parse(line));
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException)
         {
         }
-        ConsoleWarning("Connexion au serveur terminée");
-        recus.Enqueue(Array.Empty<EtatJoueur>());
+        ConsoleWarning("Disconnected from the server");
+        received.Enqueue(Array.Empty<PlayerState>());
     }
 
-    private static EtatJoueur[] Lire(string ligne)
+    private static PlayerState[] Parse(string line)
     {
-        string[] joueurs = ligne.Split(';', StringSplitOptions.RemoveEmptyEntries);
-        List<EtatJoueur> etats = new(joueurs.Length);
+        string[] players = line.Split(';', StringSplitOptions.RemoveEmptyEntries);
+        List<PlayerState> states = new(players.Length);
         Span<float> n = stackalloc float[6];
-        foreach (string joueur in joueurs)
+        foreach (string player in players)
         {
-            string[] p = joueur.Split(',');
+            string[] p = player.Split(',');
             if (p.Length != 11 || !int.TryParse(p[0], out int id)) continue;
 
-            bool valide = true;
+            bool valid = true;
             for (int i = 0; i < 6; i++)
-                valide &= float.TryParse(p[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out n[i]) && float.IsFinite(n[i]);
+                valid &= float.TryParse(p[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out n[i]) && float.IsFinite(n[i]);
             Vector3 direction = new(n[3], n[4], n[5]);
-            if (!valide || direction.LengthSquared() < 0.01f || !int.TryParse(p[9], out int anim) || !int.TryParse(p[10], out int frame)) continue;
+            if (!valid || direction.LengthSquared() < 0.01f || !int.TryParse(p[9], out int anim) || !int.TryParse(p[10], out int frame)) continue;
 
-            etats.Add(new EtatJoueur(id, new Vector3(n[0], n[1], n[2]), Vector3.Normalize(direction), p[7], p[8] == "1", anim, frame));
+            states.Add(new PlayerState(id, new Vector3(n[0], n[1], n[2]), Vector3.Normalize(direction), p[7], p[8] == "1", anim, frame));
         }
-        return etats.ToArray();
+        return states.ToArray();
     }
 
-    /// <summary>Donne le prochain message reçu, s'il y en a un</summary>
-    public static bool Recevoir(out EtatJoueur[]? etats)
+    /// <summary>Gives the next received message, if there is one</summary>
+    public static bool TryReceive(out PlayerState[]? states)
     {
-        return recus.TryDequeue(out etats);
+        return received.TryDequeue(out states);
     }
 
     /// <summary>
-    ///     Permet d'envoyer les informations du joueur au serveur
+    ///     Sends the player's state to the server
     /// </summary>
     public static void SendInfo()
     {
-        if (sortie == null) return;
+        if (output == null) return;
 
         Vector3 p = GameLogic.Position, d = GameLogic.Direction;
-        // InvariantCulture : toujours un point dans les nombres, quelle que soit la langue du PC
+        // InvariantCulture: always a dot in numbers, whatever the language of the PC
         message.Clear().Append(CultureInfo.InvariantCulture,
-            $"{p.X:0.###},{p.Y:0.###},{p.Z:0.###},{d.X:0.####},{d.Y:0.####},{d.Z:0.####},{Nettoyer(Player.Nom)},{(sendFire ? 1 : 0)},{Player.AnimIndex},{Player.AnimFrame}\n");
+            $"{p.X:0.###},{p.Y:0.###},{p.Z:0.###},{d.X:0.####},{d.Y:0.####},{d.Z:0.####},{Sanitize(Player.Name)},{(sendFire ? 1 : 0)},{Player.AnimIndex},{Player.AnimFrame}\n");
         sendFire = false;
         try
         {
-            sortie.Write(message);
-            sortie.Flush();
+            output.Write(message);
+            output.Flush();
         }
         catch (IOException)
         {
-            sortie = null; // serveur arrêté
+            output = null; // server stopped
         }
     }
 
-    /// <summary>Un pseudo ne doit pas contenir les séparateurs des messages</summary>
-    private static string Nettoyer(string pseudo)
+    /// <summary>A nickname must not contain the message separators</summary>
+    private static string Sanitize(string nickname)
     {
-        return pseudo.IndexOfAny(separateurs) < 0 ? pseudo : string.Concat(pseudo.Split(separateurs));
+        return nickname.IndexOfAny(separators) < 0 ? nickname : string.Concat(nickname.Split(separators));
     }
 
-    private static readonly char[] separateurs = { ',', ';', '\n', '\r' };
+    private static readonly char[] separators = { ',', ';', '\n', '\r' };
 
     /// <summary>
-    ///     Met la variable sendFire à true
+    ///     Sets sendFire to true
     /// </summary>
     public static void Fire()
     {
@@ -137,7 +137,7 @@ internal class Client
     #region Console Message
 
     /// <summary>
-    ///     Crée un message d'erreur dans la console
+    ///     Writes an error message to the console
     /// </summary>
     /// <param name="message"></param>
     public static void ConsoleError(string message)
@@ -149,12 +149,12 @@ internal class Client
         }
         catch (IOException)
         {
-            // Le journal n'est pas indispensable au jeu
+            // The game can run without its log file
         }
     }
 
     /// <summary>
-    ///     Crée un message d'information dans la console
+    ///     Writes an information message to the console
     /// </summary>
     /// <param name="message"></param>
     public static void ConsoleInfo(string message)
@@ -163,7 +163,7 @@ internal class Client
     }
 
     /// <summary>
-    ///     Crée un message de succès dans la console
+    ///     Writes a success message to the console
     /// </summary>
     /// <param name="message"></param>
     public static void ConsoleSuccess(string message)
@@ -172,7 +172,7 @@ internal class Client
     }
 
     /// <summary>
-    ///     Crée un message d'avertissement dans la console
+    ///     Writes a warning message to the console
     /// </summary>
     /// <param name="message"></param>
     public static void ConsoleWarning(string message)

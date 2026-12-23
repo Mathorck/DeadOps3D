@@ -7,38 +7,38 @@ namespace DeadOpsArcade3D.Multiplayer;
 
 internal class Server
 {
-    private const int ENVOIS_PAR_SECONDE = 30;
-    private const int CHAMPS = 10;
-    private const int CHAMP_TIR = 7;
+    private const int SENDS_PER_SECOND = 30;
+    private const int FIELD_COUNT = 10;
+    private const int FIRED_FIELD = 7;
 
-    private class Joueur
+    private class Connection
     {
         public required TcpClient Client;
-        public Task Envoi = Task.CompletedTask;
+        public Task Sending = Task.CompletedTask;
 
-        // Protégés par lock(this)
-        public string[]? Etat;
-        public bool Tir;
+        // Protected by lock(this)
+        public string[]? State;
+        public bool Fired;
     }
 
-    private static readonly ConcurrentDictionary<int, Joueur> joueurs = new();
+    private static readonly ConcurrentDictionary<int, Connection> players = new();
     private static int clientCounter;
 
     /// <summary>
-    ///     Cela démarre le serveur, dans ses propres threads
+    ///     Starts the server, in its own threads
     /// </summary>
-    /// <param name="port">le ports</param>
-    /// <param name="nom">Nom affiché dans la liste des serveurs</param>
-    /// <exception cref="SocketException">Le port est déjà utilisé</exception>
-    public static void StartServer(int port, string nom)
+    /// <param name="port">the port</param>
+    /// <param name="name">Name shown in the server list</param>
+    /// <exception cref="SocketException">The port is already in use</exception>
+    public static void StartServer(int port, string name)
     {
         TcpListener server = new(IPAddress.Any, port);
         server.Start();
-        Client.ConsoleSuccess("Serveur démarré sur le port " + port);
+        Client.ConsoleSuccess("Server started on port " + port);
 
         new Thread(() => AcceptClients(server)) { IsBackground = true }.Start();
-        new Thread(Diffuser) { IsBackground = true }.Start();
-        Decouverte.Annoncer(nom, port, () => joueurs.Count);
+        new Thread(Broadcast) { IsBackground = true }.Start();
+        Discovery.Announce(name, port, () => players.Count);
     }
 
     private static void AcceptClients(TcpListener server)
@@ -48,81 +48,81 @@ internal class Server
             TcpClient client = server.AcceptTcpClient();
             client.NoDelay = true;
             int id = clientCounter++;
-            Joueur joueur = new() { Client = client };
-            joueurs[id] = joueur;
-            Client.ConsoleSuccess("Nouveau client connecté : " + id);
-            new Thread(() => HandleClient(id, joueur)) { IsBackground = true }.Start();
+            Connection player = new() { Client = client };
+            players[id] = player;
+            Client.ConsoleSuccess("New client connected: " + id);
+            new Thread(() => HandleClient(id, player)) { IsBackground = true }.Start();
         }
     }
 
-    /// <summary>Lit les messages d'un joueur et garde seulement le plus récent</summary>
-    private static void HandleClient(int id, Joueur joueur)
+    /// <summary>Reads a player's messages and only keeps the latest one</summary>
+    private static void HandleClient(int id, Connection player)
     {
         try
         {
-            using StreamReader entree = new(joueur.Client.GetStream(), Encoding.UTF8);
-            while (entree.ReadLine() is { } ligne)
+            using StreamReader input = new(player.Client.GetStream(), Encoding.UTF8);
+            while (input.ReadLine() is { } line)
             {
-                string[] champs = ligne.Split(',');
-                if (champs.Length != CHAMPS || ligne.Contains(';')) continue;
-                lock (joueur)
+                string[] fields = line.Split(',');
+                if (fields.Length != FIELD_COUNT || line.Contains(';')) continue;
+                lock (player)
                 {
-                    joueur.Etat = champs;
-                    joueur.Tir |= champs[CHAMP_TIR] == "1"; // gardé jusqu'au prochain envoi, sinon un tir pourrait être perdu
+                    player.State = fields;
+                    player.Fired |= fields[FIRED_FIELD] == "1"; // kept until the next send, otherwise a shot could be lost
                 }
             }
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException)
         {
         }
-        Client.ConsoleWarning("Client déconnecté : " + id);
-        joueurs.TryRemove(id, out _);
-        joueur.Client.Dispose();
+        Client.ConsoleWarning("Client disconnected: " + id);
+        players.TryRemove(id, out _);
+        player.Client.Dispose();
     }
 
-    /// <summary>Envoie à chaque joueur l'état de tous les autres, en un seul message</summary>
-    private static void Diffuser()
+    /// <summary>Sends every player the state of all the others, in a single message</summary>
+    private static void Broadcast()
     {
-        using PeriodicTimer horloge = new(TimeSpan.FromSeconds(1.0 / ENVOIS_PAR_SECONDE));
-        List<(int Id, string Texte)> etats = new();
+        using PeriodicTimer timer = new(TimeSpan.FromSeconds(1.0 / SENDS_PER_SECOND));
+        List<(int Id, string Text)> states = new();
         StringBuilder message = new();
 
-        while (horloge.WaitForNextTickAsync().AsTask().Result)
+        while (timer.WaitForNextTickAsync().AsTask().Result)
         {
-            etats.Clear();
-            foreach ((int id, Joueur joueur) in joueurs)
-                lock (joueur)
+            states.Clear();
+            foreach ((int id, Connection player) in players)
+                lock (player)
                 {
-                    if (joueur.Etat == null) continue;
-                    joueur.Etat[CHAMP_TIR] = joueur.Tir ? "1" : "0";
-                    joueur.Tir = false;
-                    etats.Add((id, id + "," + string.Join(',', joueur.Etat) + ";"));
+                    if (player.State == null) continue;
+                    player.State[FIRED_FIELD] = player.Fired ? "1" : "0";
+                    player.Fired = false;
+                    states.Add((id, id + "," + string.Join(',', player.State) + ";"));
                 }
 
-            foreach ((int id, Joueur joueur) in joueurs)
+            foreach ((int id, Connection player) in players)
             {
-                // Un joueur trop lent saute ce message au lieu de bloquer tout le monde
-                if (!joueur.Envoi.IsCompleted) continue;
+                // A player who is too slow skips this message instead of blocking everyone
+                if (!player.Sending.IsCompleted) continue;
 
                 message.Clear();
-                foreach ((int autre, string texte) in etats)
-                    if (autre != id)
-                        message.Append(texte);
+                foreach ((int otherId, string text) in states)
+                    if (otherId != id)
+                        message.Append(text);
                 message.Append('\n');
-                joueur.Envoi = Envoyer(joueur, Encoding.UTF8.GetBytes(message.ToString()));
+                player.Sending = SendAsync(player, Encoding.UTF8.GetBytes(message.ToString()));
             }
         }
     }
 
-    private static async Task Envoyer(Joueur joueur, byte[] donnees)
+    private static async Task SendAsync(Connection player, byte[] data)
     {
         try
         {
-            await joueur.Client.GetStream().WriteAsync(donnees);
+            await player.Client.GetStream().WriteAsync(data);
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException)
         {
-            // La déconnexion est gérée dans HandleClient
+            // Disconnection is handled in HandleClient
         }
     }
 }

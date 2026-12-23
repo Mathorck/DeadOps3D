@@ -13,7 +13,7 @@ public class Timer
     public bool IsRunning { get; private set; }
     public bool IsFinished { get; private set; }
 
-    /// <summary>Remet à zéro et démarre</summary>
+    /// <summary>Resets and starts</summary>
     public void Start()
     {
         time = 0;
@@ -28,10 +28,10 @@ public class Timer
         IsRunning = false;
     }
 
-    public void Update(float secondes)
+    public void Update(float seconds)
     {
         if (!IsRunning) return;
-        time += secondes;
+        time += seconds;
         if (time < timeToWait) return;
         IsRunning = false;
         IsFinished = true;

@@ -70,5 +70,5 @@ Desktop.ini
 *.swp
 *.swo
 
-# Pseudo du joueur
-pseudo.txt
+# Player nickname
+nickname.txt

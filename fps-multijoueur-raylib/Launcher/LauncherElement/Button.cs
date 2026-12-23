@@ -3,7 +3,7 @@ using static Raylib_cs.Raylib;
 
 namespace DeadOpsArcade3D.Launcher.LauncherElement;
 
-public class Boutton
+public class Button
 {
     public Color btnColor;
     public Color btnColorActive;
@@ -15,7 +15,7 @@ public class Boutton
     public Rectangle rectangle;
     public string text;
 
-    public Boutton(Rectangle rectangle, string text, Color btnColor, Color fontColor, Color btnColorActive,
+    public Button(Rectangle rectangle, string text, Color btnColor, Color fontColor, Color btnColorActive,
         Color fontColorActive, LauncherPage onClickPage)
     {
         this.rectangle = rectangle;
@@ -27,7 +27,7 @@ public class Boutton
         this.onClickPage = onClickPage;
     }
 
-    public Boutton(Rectangle rectangle, string text, Color btnColor, Color fontColor, Color btnColorActive,
+    public Button(Rectangle rectangle, string text, Color btnColor, Color fontColor, Color btnColorActive,
         Color fontColorActive)
     {
         this.rectangle = rectangle;
@@ -39,9 +39,9 @@ public class Boutton
     }
 
     /// <summary>
-    ///     Checker la collision avec le bouton
+    ///     Checks the collision with the button
     /// </summary>
-    /// <param name="mousePosition">Position de la souris</param>
+    /// <param name="mousePosition">Mouse position</param>
     /// <returns></returns>
     public bool CheckCollision(Vector2 mousePosition)
     {
@@ -56,16 +56,16 @@ public class Boutton
     }
 
     /// <summary>
-    ///     Changer de page
+    ///     Changes page
     /// </summary>
-    /// <param name="currentPage">Page Actif</param>
+    /// <param name="currentPage">Active page</param>
     public void OnClick(ref LauncherPage currentPage)
     {
         currentPage = onClickPage;
     }
 
     /// <summary>
-    ///     Dessiner le bouton
+    ///     Draws the button
     /// </summary>
     public void Draw()
     {
@@ -85,10 +85,10 @@ public class Boutton
     }
 
     /// <summary>
-    ///     Dessiner les contours
+    ///     Draws the outline
     /// </summary>
-    /// <param name="color">Couleur des contours</param>
-    /// <param name="Thick">Epessaire des contours</param>
+    /// <param name="color">Outline colour</param>
+    /// <param name="Thick">Outline thickness</param>
     public void DrawContour(Color color, float Thick)
     {
         DrawRectangleLinesEx(rectangle, Thick, color);
