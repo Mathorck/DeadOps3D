@@ -83,7 +83,7 @@ Il faut un appareil **Android**. Sur iPhone et iPad, les navigateurs interdisent
 - Gardez **E**, visez une emote avec la souris puis relâchez. Relâcher au centre annule. **Ctrl + 1 à 6** joue directement une emote.
 
 ### Personnage
-Choisissez votre personnage dans l'onglet **Personnage** du menu principal : robot, astronaute ou pieuvre. Les autres joueurs vous voient avec ce personnage.
+Choisissez votre personnage dans l'onglet **Personnage** du menu principal : robot, astronaute, pieuvre ou « Le Costaud ». Les autres joueurs vous voient avec ce personnage.
 
 Tous les joueurs doivent avoir la même version du jeu, sinon ils ne se voient pas.
 

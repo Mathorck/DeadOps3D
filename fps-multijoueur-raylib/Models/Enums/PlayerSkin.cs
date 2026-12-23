@@ -13,5 +13,8 @@ public enum PlayerSkin
     Astronaut,
 
     /// <summary>An octopus</summary>
-    Octopus
+    Octopus,
+
+    /// <summary>A bodybuilder with a moustache</summary>
+    Costaud
 }
