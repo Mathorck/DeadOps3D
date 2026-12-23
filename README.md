@@ -4,7 +4,7 @@
 Il s'agit d'un **FPS multijoueur** en mode **tous contre tous** (Deathmatch), développé en **C#** en utilisant la bibliothèque graphique **Raylib**. Ce projet a été conçu et réalisé pour les **portes ouvertes du CPNE-TI 2025**.
 
 ## Prérequis
-- **SDK .NET 8** (nécessaire pour la compilation du jeu).
+- **SDK .NET 10** (nécessaire pour la compilation du jeu).
 
 ## Comment installer le jeu
 

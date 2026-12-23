@@ -13,7 +13,7 @@ using static Raylib_cs.Raylib;
 /// </summary>
 public class WeaponRenderable : IRenderable
 {
-    private const float ANIM_FPS = 1000f / 17f; // Raylib samples glTF animations every 17 ms
+    private const float ANIM_FPS = 60f; // Raylib samples glTF animations 60 times per second
 
     // Scale 0.1: the weapon stays closer than the walls, so it does not go through them
     private static readonly Matrix4x4 _scale = Matrix4x4.CreateScale(0.1f);

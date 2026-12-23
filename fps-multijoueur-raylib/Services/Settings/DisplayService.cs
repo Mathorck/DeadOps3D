@@ -75,17 +75,7 @@ public class DisplayService : IDisplayService
         switch (settings.Mode)
         {
             case WindowMode.Fullscreen:
-                // Full screen uses the current size of the window: if it is not the size of the screen yet,
-                // the whole screen changes its resolution. Some systems need a moment to resize the window
-                SetWindowSize(width, height);
-                SetWindowPosition((int)corner.X, (int)corner.Y);
-                for (int i = 0; i < 20 && (GetScreenWidth() != width || GetScreenHeight() != height); i++)
-                {
-                    WaitTime(0.01);
-                    PollInputEvents();
-                }
-                ToggleFullscreen();
-                if (GetScreenWidth() != width || GetScreenHeight() != height) SetWindowSize(width, height);
+                ToggleFullscreen(); // always uses the size of the screen
                 break;
 
             case WindowMode.Borderless:

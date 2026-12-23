@@ -38,7 +38,7 @@ public unsafe class AnimatedModel
         MeshBuilder.UnloadUnusedTextures(model);
         int animCount = 0;
         ModelAnimation* anims = LoadModelAnimations(file, ref animCount);
-        _boneCount = model.BoneCount;
+        _boneCount = model.Skeleton.BoneCount;
         if (animCount == 0 || _boneCount is 0 or > MAX_BONES)
             throw new InvalidDataException($"{file}: needs animations and between 1 and {MAX_BONES} bones");
 
@@ -47,7 +47,7 @@ public unsafe class AnimatedModel
         int total = 0;
         for (int a = 0; a < animCount; a++)
         {
-            Frames[a] = anims[a].FrameCount;
+            Frames[a] = anims[a].KeyFrameCount;
             _starts[a] = total;
             total += Frames[a] * _boneCount * 3;
         }
@@ -55,22 +55,26 @@ public unsafe class AnimatedModel
         for (int a = 0; a < animCount; a++)
         for (int f = 0; f < Frames[a]; f++)
         for (int b = 0; b < _boneCount; b++)
-            ComputeBone(model.BindPose[b], anims[a].FramePoses[f][b], _starts[a] + (f * _boneCount + b) * 3);
+            ComputeBone(model.Skeleton.BindPose[b], anims[a].KeyframePoses[f][b], _starts[a] + (f * _boneCount + b) * 3);
 
         BuildParts(model);
         UnloadModelAnimations(anims, animCount);
         UnloadModel(model); // keeps the textures, which are still in use
     }
 
-    // Same maths as UpdateModelAnimation in Raylib 5.0
+    /// <summary>Same maths as UpdateModelAnimation in Raylib 6.0</summary>
     private void ComputeBone(Transform rest, Transform pose, int i)
     {
-        Matrix4x4 r = Matrix4x4.Transpose(Matrix4x4.CreateFromQuaternion(pose.Rotation * Quaternion.Inverse(rest.Rotation)));
-        Vector3 t = pose.Translation - Vector3.Transform(rest.Translation, pose.Rotation * Quaternion.Inverse(rest.Rotation));
-        Vector3 s = pose.Scale;
-        _bones[i] = new Vector4(r.M11 * s.X, r.M12 * s.Y, r.M13 * s.Z, t.X);
-        _bones[i + 1] = new Vector4(r.M21 * s.X, r.M22 * s.Y, r.M23 * s.Z, t.Y);
-        _bones[i + 2] = new Vector4(r.M31 * s.X, r.M32 * s.Y, r.M33 * s.Z, t.Z);
+        Matrix4x4.Invert(ToMatrix(rest), out Matrix4x4 inverse);
+        Matrix4x4 m = inverse * ToMatrix(pose);
+        _bones[i] = new Vector4(m.M11, m.M21, m.M31, m.M41);
+        _bones[i + 1] = new Vector4(m.M12, m.M22, m.M32, m.M42);
+        _bones[i + 2] = new Vector4(m.M13, m.M23, m.M33, m.M43);
+    }
+
+    private static Matrix4x4 ToMatrix(Transform t)
+    {
+        return Matrix4x4.CreateScale(t.Scale) * Matrix4x4.CreateFromQuaternion(t.Rotation) * Matrix4x4.CreateTranslation(t.Translation);
     }
 
     private void BuildParts(Model model)
@@ -102,7 +106,7 @@ public unsafe class AnimatedModel
                     mesh.TexCoords != null ? ((Vector2*)mesh.TexCoords)[v] : Vector2.Zero,
                     new Color((byte)(c.R * k.R / 255), (byte)(c.G * k.G / 255), (byte)(c.B * k.B / 255), (byte)(c.A * k.A / 255)),
                     ((Vector4*)mesh.BoneWeights)[v],
-                    new Vector2(mesh.BoneIds[v * 4] + mesh.BoneIds[v * 4 + 1] * 256, mesh.BoneIds[v * 4 + 2] + mesh.BoneIds[v * 4 + 3] * 256)));
+                    new Vector2(mesh.BoneIndices[v * 4] + mesh.BoneIndices[v * 4 + 1] * 256, mesh.BoneIndices[v * 4 + 2] + mesh.BoneIndices[v * 4 + 3] * 256)));
             }
             if (texture) AddPart(builder, albedo.Texture);
         }
