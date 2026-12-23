@@ -1,37 +1,106 @@
-using DeadOpsArcade3D.Game;
-using DeadOpsArcade3D.Launcher;
-using DeadOpsArcade3D.Options;
-using static Raylib_cs.Raylib;
-
 namespace DeadOpsArcade3D;
 
+using DeadOpsArcade3D.Graphics;
+using DeadOpsArcade3D.Interfaces;
+using DeadOpsArcade3D.Interfaces.Services;
+using DeadOpsArcade3D.Models.Enums;
+using DeadOpsArcade3D.Renderables;
+using DeadOpsArcade3D.Renderables.Hud;
+using DeadOpsArcade3D.Renderables.Widgets;
+using DeadOpsArcade3D.Renderables.World;
+using DeadOpsArcade3D.Screens;
+using DeadOpsArcade3D.Services.Audio;
+using DeadOpsArcade3D.Services.Gameplay;
+using DeadOpsArcade3D.Services.Logging;
+using DeadOpsArcade3D.Services.Network;
+using DeadOpsArcade3D.Services.Settings;
+using static Raylib_cs.Raylib;
+
 /// <summary>
-///     Opens the window once, then shows one screen after the other in it: nickname, launcher, game
+///     Creates the services, opens the window once, then shows one screen after the other in it
 /// </summary>
 internal class Program
 {
-    public const int DEFAULT_PORT = 3855;
+    private readonly ISettingsService _settings = new SettingsService();
+    private readonly INicknameService _nickname = new NicknameService();
+    private readonly IDisplayService _display;
+    private readonly IDiscoveryService _discovery;
+    private readonly IServerService _server;
+    private readonly IClientService _client;
+
+    private Program()
+    {
+        ILogService log = new LogService();
+        _display = new DisplayService(_settings);
+        _discovery = new DiscoveryService(log);
+        _server = new ServerService(log, _discovery);
+        _client = new ClientService(log);
+    }
 
     private static void Main()
     {
-        GameSettings.Load();
-        Display.Open();
-        SetExitKey(KeyboardKey.Null); // each screen decides what Escape does
-        LauncherResult result = NicknameScreen.Show() ? Launcher.Launcher.Show() : LauncherResult.Quit;
-        if (result == LauncherResult.Play) GameLoop.Run();
-        Display.Close();
+        new Program().Run();
+    }
 
-        if (result == LauncherResult.ServerOnly)
+    private void Run()
+    {
+        _settings.Load();
+        _display.Open();
+        SetExitKey(KeyboardKey.Null); // each screen decides what Escape does
+
+        NextScreen next = new NicknameScreen(_nickname, _display).Show();
+        while (next is NextScreen.Launcher or NextScreen.Game)
+        {
+            IScreen screen = next == NextScreen.Game ? CreateGame() : CreateLauncher();
+            next = screen.Show();
+        }
+        _display.Close();
+
+        if (next == NextScreen.ServerOnly)
             Thread.Sleep(Timeout.Infinite); // the server runs in its own threads
     }
 
-    /// <summary>Shows a single message in the middle of the window, for one frame</summary>
-    public static void DrawMessage(string message, Color background, Color color)
+    private IScreen CreateLauncher()
     {
-        int fontSize = GetScreenHeight() / 25;
-        BeginDrawing();
-        ClearBackground(background);
-        DrawText(message, (GetScreenWidth() - MeasureText(message, fontSize)) / 2, (GetScreenHeight() - fontSize) / 2, fontSize, color);
-        EndDrawing();
+        return new LauncherScreen(_display, _nickname, _client, _server, _discovery, new SettingsMenu(_settings, _display, "Retour"));
+    }
+
+    /// <summary>Every game starts with new objects, so nothing is left from the previous one</summary>
+    private IScreen CreateGame()
+    {
+        IMapService map = new MapService();
+        ILocalPlayerService localPlayer = new LocalPlayerService(map, _nickname);
+        IBulletService bullets = new BulletService(map, localPlayer);
+        IRemotePlayerService remotePlayers = new RemotePlayerService(bullets);
+        IWeaponService weapon = new WeaponService(localPlayer, bullets, _client);
+        IGameplayService gameplay = new GameplayService(_client, localPlayer, remotePlayers, weapon, bullets);
+        ISoundService sound = new SoundService(bullets, localPlayer);
+
+        Psx psx = new(_settings, map);
+        Lighting lighting = new(map, psx);
+        Visibility visibility = new(map);
+        PauseMenuRenderable menu = new(new SettingsMenu(_settings, _display, "Reprendre", "Quitter"));
+
+        // Players first: the walls behind them are then skipped
+        IRenderable[] world =
+        {
+            new PlayerRenderable(remotePlayers, psx, lighting, visibility),
+            new BulletRenderable(bullets, psx, lighting, visibility),
+            new MapRenderable(map, psx, lighting, visibility),
+            new LedRenderable(psx, lighting)
+        };
+        IRenderable[] hud =
+        {
+            new CrosshairRenderable(),
+            new MiniMapRenderable(localPlayer),
+            new HealthAndAmmoRenderable(localPlayer, _settings),
+            new PlayerListRenderable(localPlayer, remotePlayers, _settings),
+            menu,
+            new DebugInfoRenderable(localPlayer, _settings)
+        };
+        GameRenderer renderer = new(_settings, localPlayer, psx, lighting, visibility, world,
+            new WeaponRenderable(weapon, localPlayer, psx, lighting), hud);
+
+        return new GameScreen(_display, _settings, map, localPlayer, gameplay, sound, renderer, menu);
     }
 }
