@@ -1,17 +1,28 @@
-﻿using System.Net.Sockets;
+﻿using System.Collections.Concurrent;
+using System.Globalization;
+using System.Net.Sockets;
 using System.Numerics;
 using System.Text;
 using DeadOpsArcade3D.Game;
 using DeadOpsArcade3D.Game.GameElement;
-using DeadOpsArcade3D.Launcher;
 
 namespace DeadOpsArcade3D.Multiplayer;
 
+/// <summary>Un autre joueur, comme décrit par le serveur</summary>
+public readonly record struct EtatJoueur(int Id, Vector3 Position, Vector3 Direction, string Pseudo, bool Tir, int Anim, int Frame);
+
+/// <summary>
+///     Messages, un par ligne :
+///     client vers serveur : x,y,z,dx,dy,dz,pseudo,tir,anim,frame
+///     serveur vers client : id,x,y,z,dx,dy,dz,pseudo,tir,anim,frame;id,x,y,...
+/// </summary>
 internal class Client
 {
+    private static readonly ConcurrentQueue<EtatJoueur[]> recus = new();
+    private static readonly StringBuilder message = new();
+    private static TcpClient client = new();
+    private static StreamWriter? sortie;
     private static bool sendFire;
-    private static TcpClient client;
-    public static NetworkStream stream { get; private set; }
 
     /// <summary>
     ///     Cela démmarre le Jeu
@@ -23,7 +34,7 @@ internal class Client
         ConsoleWarning("Starting client ...");
         try
         {
-            client = new TcpClient();
+            client = new TcpClient { NoDelay = true };
             client.Connect(host, port);
         }
         catch (Exception e)
@@ -33,127 +44,86 @@ internal class Client
             return;
         }
         ConsoleSuccess("Connecté au serveur");
-        stream = client.GetStream();
+        sortie = new StreamWriter(client.GetStream(), new UTF8Encoding(false)) { AutoFlush = false };
 
-
-        Thread receiveThread = new(ReceiveMessages);
-        receiveThread.Start();
+        new Thread(ReceiveMessages) { IsBackground = true }.Start();
 
         GameLoop.StartGame();
     }
 
-    /// <summary>
-    ///     Cela permet de recevoir les messages du serveur
-    /// </summary>
+    /// <summary>Lit les messages du serveur dans un autre thread. Ils sont appliqués par la logique du jeu</summary>
     private static void ReceiveMessages()
     {
-        Weapon Default = new();
-        byte[] buffer = new byte[256];
-        while (true)
+        try
         {
-            int bytesRead = stream.Read(buffer, 0, buffer.Length);
-            if (bytesRead > 0)
-            {
-                string message = Encoding.UTF8.GetString(buffer, 0, bytesRead);
-                ConsoleInfo($"Message brut reçu ({bytesRead} octets) : {message}");
-
-                // Mise à jour des positions des autres joueurs
-                // Player.PlayerList.Clear();
-                string[] tempTbl = message.Split("/");
-                string[] allPositions = tempTbl[0].Split(';');
-                for (int i = 0; i < allPositions.Length; i++)
-                {
-                    try
-                    {
-                        allPositions[i] = allPositions[i].Replace("[", "").Replace("]", "");
-                        string[] parts = allPositions[i].Split(',');
-
-                        if (parts.Length == 11)
-                        {
-                            #region Parsing multiplayer
-                            if (!int.TryParse(parts[0], out int id))
-                                throw new ArgumentException("Erreur");
-
-                            if (!float.TryParse(parts[1], out float X))
-                                throw new ArgumentException("Erreur");
-
-                            if (!float.TryParse(parts[2], out float Y))
-                                throw new ArgumentException("Erreur");
-
-                            if (!float.TryParse(parts[3], out float Z))
-                                throw new ArgumentException("Erreur");
-
-                            if (!float.TryParse(parts[4], out float Xrot))
-                                throw new ArgumentException("Erreur");
-
-                            if (!float.TryParse(parts[5], out float Yrot))
-                                throw new ArgumentException("Erreur");
-
-                            if (!float.TryParse(parts[6], out float Zrot))
-                                throw new ArgumentException("Erreur");
-
-                            if (string.IsNullOrEmpty(parts[7]))
-                                throw new ArgumentException("Erreur");
-                            string pseudo = parts[7];
-
-                            if (!bool.TryParse(parts[8], out bool Fired))
-                                throw new ArgumentException("Erreur");
-
-                            if (!int.TryParse(parts[9], out int animIndex))
-                                throw new ArgumentException("Erreur");
-
-                            if (!int.TryParse(parts[10], out int animCurrentFrame))
-                                throw new ArgumentException("Erreur");
-                            #endregion
-
-                            if (id > Player.PlayerList.Count - 1)
-                            {
-                                Player.PlayerList.Add(new Player(X, Y, Z, Xrot, Yrot, Zrot, pseudo, animIndex, animCurrentFrame));
-                                continue;
-                            }
-
-                            try
-                            {
-                                Player.PlayerList[id].Position = new Vector3(X, Y, Z);
-                                Player.PlayerList[id].Rotation = new Vector3(Xrot, Yrot, Zrot);
-                                Player.PlayerList[id].Pseudo = pseudo;
-                                Player.PlayerList[id].animIndex = animIndex;
-                                Player.PlayerList[id].animCurrentFrame = animCurrentFrame;
-                            }
-                            catch (Exception e)
-                            {
-                                ConsoleError($"Erreur Client.cs  : {e}");
-                            }
-                            
-
-                            if (Fired)
-                                Bullet.BulletsList.Add(new Bullet(new Vector3(X, Y, Z), new Vector3(Xrot, Yrot, Zrot),
-                                    Default, Player.PlayerList[id]));
-                            //otherPlayers.Add(id, (X, Y, Z, Xrot, Yrot, Zrot));
-                        }
-                    }
-                    catch (Exception e)
-                    {
-                        ConsoleError($"Erreur Client.cs  : {e}");
-                    }
-                }
-            }
+            using StreamReader entree = new(client.GetStream(), Encoding.UTF8);
+            while (entree.ReadLine() is { } ligne)
+                recus.Enqueue(Lire(ligne));
         }
+        catch (Exception e) when (e is IOException or ObjectDisposedException)
+        {
+        }
+        ConsoleWarning("Connexion au serveur terminée");
+        recus.Enqueue(Array.Empty<EtatJoueur>());
+    }
+
+    private static EtatJoueur[] Lire(string ligne)
+    {
+        string[] joueurs = ligne.Split(';', StringSplitOptions.RemoveEmptyEntries);
+        List<EtatJoueur> etats = new(joueurs.Length);
+        Span<float> n = stackalloc float[6];
+        foreach (string joueur in joueurs)
+        {
+            string[] p = joueur.Split(',');
+            if (p.Length != 11 || !int.TryParse(p[0], out int id)) continue;
+
+            bool valide = true;
+            for (int i = 0; i < 6; i++)
+                valide &= float.TryParse(p[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out n[i]) && float.IsFinite(n[i]);
+            Vector3 direction = new(n[3], n[4], n[5]);
+            if (!valide || direction.LengthSquared() < 0.01f || !int.TryParse(p[9], out int anim) || !int.TryParse(p[10], out int frame)) continue;
+
+            etats.Add(new EtatJoueur(id, new Vector3(n[0], n[1], n[2]), Vector3.Normalize(direction), p[7], p[8] == "1", anim, frame));
+        }
+        return etats.ToArray();
+    }
+
+    /// <summary>Donne le prochain message reçu, s'il y en a un</summary>
+    public static bool Recevoir(out EtatJoueur[]? etats)
+    {
+        return recus.TryDequeue(out etats);
     }
 
     /// <summary>
     ///     Permet d'envoyer les informations du joueur au serveur
     /// </summary>
-    /// <param name="camera">toutes les info du joueur</param>
-    public static void SendInfo(Camera3D camera, int animIndex, int animCurrentFrame)
+    public static void SendInfo()
     {
-        string position = float.Round(camera.Position.X, 4) + "," + float.Round(camera.Position.Y, 4) + "," + float.Round(camera.Position.Z, 4) + "," +
-                          float.Round(camera.Target.X, 4) + "," + float.Round(camera.Target.Y, 4) + "," + float.Round(camera.Target.Z, 4) + "," +
-                          Player.Nom + "," + sendFire + "," + animIndex + "," + animCurrentFrame;
+        if (sortie == null) return;
+
+        Vector3 p = GameLogic.Position, d = GameLogic.Direction;
+        // InvariantCulture : toujours un point dans les nombres, quelle que soit la langue du PC
+        message.Clear().Append(CultureInfo.InvariantCulture,
+            $"{p.X:0.###},{p.Y:0.###},{p.Z:0.###},{d.X:0.####},{d.Y:0.####},{d.Z:0.####},{Nettoyer(Player.Nom)},{(sendFire ? 1 : 0)},{Player.AnimIndex},{Player.AnimFrame}\n");
         sendFire = false;
-        byte[] data = Encoding.UTF8.GetBytes(position);
-        stream.Write(data, 0, data.Length);
+        try
+        {
+            sortie.Write(message);
+            sortie.Flush();
+        }
+        catch (IOException)
+        {
+            sortie = null; // serveur arrêté
+        }
     }
+
+    /// <summary>Un pseudo ne doit pas contenir les séparateurs des messages</summary>
+    private static string Nettoyer(string pseudo)
+    {
+        return pseudo.IndexOfAny(separateurs) < 0 ? pseudo : string.Concat(pseudo.Split(separateurs));
+    }
+
+    private static readonly char[] separateurs = { ',', ';', '\n', '\r' };
 
     /// <summary>
     ///     Met la variable sendFire à true
@@ -172,12 +142,14 @@ internal class Client
     public static void ConsoleError(string message)
     {
         Consolelog(message, ConsoleColor.Red);
-        //Gui.ErrorContent.Add(message);
-        if (!File.Exists("Errorlog.txt"))
-            File.Create("Errorlog.txt");
-        StreamWriter writer = new StreamWriter("Errorlog.txt", true);
-        writer.WriteLine(message);
-        writer.Close();
+        try
+        {
+            File.AppendAllText("Errorlog.txt", message + Environment.NewLine);
+        }
+        catch (IOException)
+        {
+            // Le journal n'est pas indispensable au jeu
+        }
     }
 
     /// <summary>

@@ -1,16 +1,14 @@
-using System.Numerics;
 using DeadOpsArcade3D.Game.GameElement;
-using DeadOpsArcade3D.Multiplayer;
 using static Raylib_cs.Raylib;
 
 namespace DeadOpsArcade3D.Game;
 
+/// <summary>
+///     Boucle principale : lit les touches, fait avancer la logique (GameLogic) puis dessine (GameRenderer).
+///     La logique tourne à 60 étapes par seconde, le dessin aussi vite que l'écran le permet
+/// </summary>
 public static class GameLoop
 {
-    public static Camera3D camera;
-
-    private static readonly Weapon weapon = new();
-
     /// <summary>Variable qui dit si la fenêtre devrait se fermer </summary>
     public static bool ferme;
 
@@ -18,152 +16,111 @@ public static class GameLoop
     public static float sensibilite = 0.05f;
     public const float MIN_SENSI = 0.1f, MAX_SENSI = 10;
 
-    // Pour les animations
-    private static int animIndex = 0, animCurrentFrame = 0;
-    public static Random random;
-
-
-    /// <summary>Liste des qui contient tous les spawn possible </summary>
-    public static List<Vector3> ListSpawn = new List<Vector3> { new Vector3(17, 0.4f, -7), new Vector3(-8, 0.4f, -7), new Vector3(-15, 0.4f, -7), new Vector3(-15, 0.4f, 15), new Vector3(-15, 0.4f, 25), new Vector3(0, 0.4f, 24), new Vector3(2, 0.4f, 25), new Vector3(17, 0.4f, 25) };
+    private static Entrees entrees = new();
 
     /// <summary>
     ///     Démarre le jeu
     /// </summary>
     public static void StartGame()
     {
-        InitWindow(GetScreenWidth(), GetScreenHeight(), "Dead Ops 3D");
-        ToggleFullscreen();
-        SetTargetFPS(60);
         SetConfigFlags(ConfigFlags.VSyncHint);
+        InitWindow(GetScreenWidth(), GetScreenHeight(), "Dead Ops 3D");
+        SetExitKey(KeyboardKey.Null); // ESC ouvre les paramètres
+        ToggleFullscreen();
+        SetTargetFPS(Math.Max(60, GetMonitorRefreshRate(GetCurrentMonitor())));
         InitAudioDevice();
 
-        SetVariables();
-
+        Image imageMap = LoadImage("./ressources/textures/Map.png");
+        Map.Init(LireMurs(imageMap));
+        GameLogic.Init();
+        GameRenderer.Init(imageMap);
+        UnloadImage(imageMap);
         DisableCursor();
-        
-        //StreamReader rd1 = new StreamReader("sensi.txt");
-        //float rewriteSens = float.Parse(rd1.ReadLine());
-        //if (rewriteSens != null && rewriteSens * 10 < MAX_SENSI && rewriteSens * 10 > MIN_SENSI)
-        //    sensibilite = rewriteSens;
-        //rd1.Close();
 
+        float retard = 0;
         while (!ferme)
         {
-            Update();
+            LireTouches();
 
-            //// Contrôles ////
-            // Fullscreen
-            if (IsKeyPressed(KeyboardKey.F11))
-                ToggleFullscreen();
-
-            // Tab
-            Gui.IsTabOppened = IsKeyDown(KeyboardKey.Tab);
-
-            // Esc
-            if (IsKeyPressed(KeyboardKey.Escape))
-                Gui.IsParamOppended = !Gui.IsParamOppended;
-
-
-            // Empêche de fermer le jeu avec ESC
-            if (WindowShouldClose() && !IsKeyDown(KeyboardKey.Escape) /*C'est un objet magique qui nous servira plus tard */)
+            // Maximum 0.1 s d'un coup, pour ne pas s'emballer après un blocage
+            retard = Math.Min(retard + GetFrameTime(), 0.1f);
+            while (retard >= GameLogic.PAS)
             {
-                ferme = true;
+                GameLogic.Update(entrees, Gui.IsParamOppended);
+                OublierAppuis();
+                retard -= GameLogic.PAS;
             }
-            ///////////////////s
+
+            GameRenderer.Dessiner(retard / GameLogic.PAS);
+
+            if (WindowShouldClose()) ferme = true;
         }
 
-        UnloadAll();
-
+        GameRenderer.Unload();
         CloseAudioDevice();
         CloseWindow();
-        StreamWriter wr1 = new StreamWriter("sensi.txt");
-        wr1.WriteLine(sensibilite);
-        wr1.Close();
+        File.WriteAllText("sensi.txt", sensibilite + Environment.NewLine);
         Environment.Exit(0);
     }
 
-    /// <summary>
-    ///     Méthode qui permet d'initialiser toutes les variables après l'affichage de la fenêtre
-    ///     pour éviter l'erreur de toi même, tu sais
-    /// </summary>
-    private static void SetVariables()
+    /// <summary>Un pixel blanc est un mur</summary>
+    private static bool[,] LireMurs(Image image)
     {
-        // Rendu PS1, à initialiser avant les modèles
-        Psx.Init();
-
-        // Modèle utilisé par les joueurs
-        Player.DefaultModel = LoadModel("ressources/model3d/character/robot.glb");
-        Psx.Appliquer(Player.DefaultModel);
-
-        //Spawn aléatoire
-        random = new Random();
-        int spawnRandom = random.Next(0, 7);
-
-        // Caméra du joueur
-        camera = new Camera3D
-        {
-            Position = ListSpawn[spawnRandom],
-            Target = new Vector3(0.0f, 1.0f, 0.0f),
-            Up = new Vector3(0.0f, 1.0f, 0.0f),
-            FovY = 60.0f,
-            Projection = CameraProjection.Perspective
-        };
-
-        // Map
-        Map.Init();
-        Gui.Init();
-        Bullet.Init();
+        bool[,] murs = new bool[image.Width, image.Height];
+        for (int x = 0; x < image.Width; x++)
+        for (int y = 0; y < image.Height; y++)
+            murs[x, y] = GetImageColor(image, x, y).R == 255;
+        return murs;
     }
 
-    /// <summary>
-    ///     Méthode qui s'éxécute chaque frame
-    /// </summary>
-    private static void Update()
+    private static void LireTouches()
     {
-        Client.SendInfo(camera, animIndex, animCurrentFrame);
+        if (IsKeyPressed(KeyboardKey.F11))
+            ToggleFullscreen();
 
-        if (!Gui.IsParamOppended)
+        Gui.IsTabOppened = IsKeyDown(KeyboardKey.Tab);
+
+        if (IsKeyPressed(KeyboardKey.Escape))
         {
-            Player.Movement(ref camera);
-            weapon.Fire(Bullet.BulletsList, camera);
-            DisableCursor();
+            Gui.IsParamOppended = !Gui.IsParamOppended;
+            if (Gui.IsParamOppended) EnableCursor();
+            else DisableCursor();
         }
-        else
-            ShowCursor();
 
-        Player.Animation(ref animIndex, ref animCurrentFrame);
+        if (Gui.IsParamOppended)
+        {
+            entrees = new Entrees();
+            return;
+        }
 
+        GameLogic.Regarder(GetMouseDelta().X * sensibilite, GetMouseDelta().Y * sensibilite);
 
-        //Player.VerifPacket();s
+        entrees.Avancer = IsKeyDown(KeyboardKey.W);
+        entrees.Reculer = IsKeyDown(KeyboardKey.S);
+        entrees.Gauche = IsKeyDown(KeyboardKey.A);
+        entrees.Droite = IsKeyDown(KeyboardKey.D);
+        entrees.Sprint = IsKeyDown(KeyboardKey.LeftShift);
 
-        BeginDrawing();
-        Psx.Debut(camera);
-
-        BeginMode3D(camera);
-
-        Map.Render();
-
-        Bullet.Draw(Bullet.BulletsList);
-
-        Player.DrawAll(Player.PlayerList);
-
-        EndMode3D();
-
-        WeaponView.Render(IsKeyDown(KeyboardKey.W) || IsKeyDown(KeyboardKey.A) ||
-                          IsKeyDown(KeyboardKey.S) || IsKeyDown(KeyboardKey.D));
-        Psx.Fin();
-
-        Gui.Render();
-        EndDrawing();
+        // Un appui est gardé jusqu'à la prochaine étape de logique, sinon il pourrait être perdu
+        entrees.Sauter |= IsKeyPressed(KeyboardKey.Space);
+        entrees.Tirer |= IsMouseButtonPressed(MouseButton.Left);
+        entrees.Recharger |= IsKeyPressed(KeyboardKey.R);
+        entrees.Emote = IsKeyDown(KeyboardKey.LeftControl) ? LireEmote() : -1;
     }
 
-    private static void UnloadAll()
+    private static int LireEmote()
     {
-        Map.Unload(); 
-        Gui.Unload();
-        Bullet.Unload();
-        
-        UnloadModel(Player.DefaultModel);
-        Psx.Unload();
+        if (IsKeyDown(KeyboardKey.One)) return Anim.DANSE;
+        if (IsKeyDown(KeyboardKey.Two)) return Anim.POUCE;
+        if (IsKeyDown(KeyboardKey.Three)) return Anim.SAUTER_MARCHE;
+        if (IsKeyDown(KeyboardKey.Four)) return Anim.SALUT;
+        if (IsKeyDown(KeyboardKey.Five)) return Anim.NON;
+        if (IsKeyDown(KeyboardKey.Six)) return Anim.OUI;
+        return -1;
+    }
+
+    private static void OublierAppuis()
+    {
+        entrees.Sauter = entrees.Tirer = entrees.Recharger = false;
     }
 }

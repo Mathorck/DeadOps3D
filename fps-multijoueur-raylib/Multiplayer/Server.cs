@@ -1,4 +1,5 @@
-﻿using System.Net;
+﻿using System.Collections.Concurrent;
+using System.Net;
 using System.Net.Sockets;
 using System.Text;
 
@@ -6,119 +7,127 @@ namespace DeadOpsArcade3D.Multiplayer;
 
 internal class Server
 {
-    private static TcpListener server;
-    private static TcpListener ping;
-    private static readonly Dictionary<int, TcpClient> clients = new();
-    private static int clientCounter;
+    private const int ENVOIS_PAR_SECONDE = 30;
+    private const int CHAMPS = 10;
+    private const int CHAMP_TIR = 7;
 
-    private static readonly Dictionary<int, string> playerPositions = new();
+    private class Joueur
+    {
+        public required TcpClient Client;
+        public Task Envoi = Task.CompletedTask;
+
+        // Protégés par lock(this)
+        public string[]? Etat;
+        public bool Tir;
+    }
+
+    private static readonly ConcurrentDictionary<int, Joueur> joueurs = new();
+    private static int clientCounter;
 
     /// <summary>
     ///     Cela démarre le serveur
     /// </summary>
     /// <param name="port">le ports</param>
+    /// <param name="principal">True pour rester bloqué ici (serveur sans jeu)</param>
     public static void StartServer(int port, bool principal)
     {
-        server = new TcpListener(IPAddress.Any, port);
+        TcpListener server = new(IPAddress.Any, port);
         server.Start();
-
         Client.ConsoleSuccess("Serveur démarré sur le port " + port);
 
-        ping = new TcpListener(IPAddress.Any, port + 1);
+        // Le launcher se connecte ici pour savoir si le serveur est en ligne
+        TcpListener ping = new(IPAddress.Any, port + 1);
         ping.Start();
 
+        new Thread(() => { while (true) ping.AcceptTcpClient().Dispose(); }) { IsBackground = true }.Start();
+        new Thread(Diffuser) { IsBackground = true }.Start();
 
-        if (principal)
-        {
-            AcceptClients();
-        }
-        else
-        {
-            Thread acceptThread = new(AcceptClients);
-            acceptThread.Start();
-        }
-        
+        if (principal) AcceptClients(server);
+        else new Thread(() => AcceptClients(server)) { IsBackground = true }.Start();
     }
 
-    private static void AcceptClients()
+    private static void AcceptClients(TcpListener server)
     {
         while (true)
         {
-            ping.AcceptTcpClient();
-
             TcpClient client = server.AcceptTcpClient();
-            clients[clientCounter] = client;
-            //                                 | pos | rot |Pseudo|tire?|emote
-            //playerPositions[clientCounter] = "0,0,0,0,2,0,Unknow,false,0,0"; // Position initiale
-            Client.ConsoleSuccess("Nouveau client connecté : " + clientCounter);
-            Thread clientThread = new(HandleClient);
-            clientThread.Start(clientCounter);
-            clientCounter++;
+            client.NoDelay = true;
+            int id = clientCounter++;
+            Joueur joueur = new() { Client = client };
+            joueurs[id] = joueur;
+            Client.ConsoleSuccess("Nouveau client connecté : " + id);
+            new Thread(() => HandleClient(id, joueur)) { IsBackground = true }.Start();
         }
     }
 
-    private static void HandleClient(object clientIdObj)
+    /// <summary>Lit les messages d'un joueur et garde seulement le plus récent</summary>
+    private static void HandleClient(int id, Joueur joueur)
     {
-        int clientId = (int)clientIdObj;
-        TcpClient client = clients[clientId];
-
-        NetworkStream stream = client.GetStream();
-        byte[] buffer = new byte[256];
-
         try
         {
-            while (true)
+            using StreamReader entree = new(joueur.Client.GetStream(), Encoding.UTF8);
+            while (entree.ReadLine() is { } ligne)
             {
-                int bytesRead = stream.Read(buffer, 0, buffer.Length);
-                if (bytesRead > 0)
+                string[] champs = ligne.Split(',');
+                if (champs.Length != CHAMPS || ligne.Contains(';')) continue;
+                lock (joueur)
                 {
-                    string message = Encoding.UTF8.GetString(buffer, 0, bytesRead);
-                    Client.ConsoleInfo($"Client {clientId}: {message}");
-
-                    // Mise à jour de la position du joueur
-                    playerPositions[clientId] = message;
-
-                    // Diffuser les positions de tous les joueurs
-                    foreach (KeyValuePair<int, TcpClient> Client in clients)
-                    {
-                        string response = "";
-                        foreach (KeyValuePair<int, string> pair in playerPositions)
-                        {
-                            if (!(pair.Key == Client.Key))
-                                response += "[" + pair.Key + ", " + pair.Value + "]; ";
-                        }
-
-                        sendPrivately(response + "/", Client.Value);
-                    }
+                    joueur.Etat = champs;
+                    joueur.Tir |= champs[CHAMP_TIR] == "1"; // gardé jusqu'au prochain envoi, sinon un tir pourrait être perdu
                 }
             }
         }
-        catch
+        catch (Exception e) when (e is IOException or ObjectDisposedException)
         {
-            Client.ConsoleError("Client déconnecté : " + clientId);
-            clients.Remove(clientId);
-            playerPositions.Remove(clientId);
+        }
+        Client.ConsoleWarning("Client déconnecté : " + id);
+        joueurs.TryRemove(id, out _);
+        joueur.Client.Dispose();
+    }
+
+    /// <summary>Envoie à chaque joueur l'état de tous les autres, en un seul message</summary>
+    private static void Diffuser()
+    {
+        using PeriodicTimer horloge = new(TimeSpan.FromSeconds(1.0 / ENVOIS_PAR_SECONDE));
+        List<(int Id, string Texte)> etats = new();
+        StringBuilder message = new();
+
+        while (horloge.WaitForNextTickAsync().AsTask().Result)
+        {
+            etats.Clear();
+            foreach ((int id, Joueur joueur) in joueurs)
+                lock (joueur)
+                {
+                    if (joueur.Etat == null) continue;
+                    joueur.Etat[CHAMP_TIR] = joueur.Tir ? "1" : "0";
+                    joueur.Tir = false;
+                    etats.Add((id, id + "," + string.Join(',', joueur.Etat) + ";"));
+                }
+
+            foreach ((int id, Joueur joueur) in joueurs)
+            {
+                // Un joueur trop lent saute ce message au lieu de bloquer tout le monde
+                if (!joueur.Envoi.IsCompleted) continue;
+
+                message.Clear();
+                foreach ((int autre, string texte) in etats)
+                    if (autre != id)
+                        message.Append(texte);
+                message.Append('\n');
+                joueur.Envoi = Envoyer(joueur, Encoding.UTF8.GetBytes(message.ToString()));
+            }
         }
     }
 
-    /// <summary>
-    ///     Cela envoye un message par le réseau a un Appareil
-    /// </summary>
-    /// <param name="message">Message à envoyer</param>
-    /// <param name="recever">Appareil qui reçoit</param>
-    private static void sendPrivately(string message, TcpClient recever)
+    private static async Task Envoyer(Joueur joueur, byte[] donnees)
     {
-        byte[] data = Encoding.UTF8.GetBytes(message);
-        recever.GetStream().Write(data, 0, data.Length);
-    }
-
-    /// <summary>
-    ///     Cela envoye un message a toutes les personnes qui sont connectée
-    /// </summary>
-    /// <param name="message"></param>
-    private static void BroadcastMessage(string message)
-    {
-        byte[] data = Encoding.UTF8.GetBytes(message);
-        foreach (TcpClient client in clients.Values) client.GetStream().Write(data, 0, data.Length);
+        try
+        {
+            await joueur.Client.GetStream().WriteAsync(donnees);
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException)
+        {
+            // La déconnexion est gérée dans HandleClient
+        }
     }
 }

@@ -7,8 +7,26 @@ namespace DeadOpsArcade3D.Game;
 
 public static class Gui
 {
-    public static List<string> DebugContent = new();
-    public static List<string> ErrorContent = new();
+    private static Texture2D minimap;
+
+    // Ces textes ne sont recréés que si leur valeur change
+    private static readonly Texte<Vector3> textePosition = new(p => $"Position: [{p.X} | {p.Y} | {p.Z}]");
+    private static readonly Texte<float> texteVie = new(vie => $"{vie}");
+    private static readonly Texte<int> texteBalles = new(balles => $"Balles: {balles}");
+
+    private class Texte<T>(Func<T, string> creer) where T : struct, IEquatable<T>
+    {
+        private T valeur;
+        private string? texte;
+
+        public string Lire(T nouvelle)
+        {
+            if (texte != null && valeur.Equals(nouvelle)) return texte;
+            valeur = nouvelle;
+            return texte = creer(nouvelle);
+        }
+    }
+
     public static bool IsTabOppened = false;
 
     public static bool IsParamOppended = false;
@@ -33,13 +51,13 @@ public static class Gui
         Debug();
     }
     
-    public static void Init()
+    public static void Init(Image imageMap)
     {
-        WeaponView.Init();
+        minimap = LoadTextureFromImage(imageMap);
     }
     public static void Unload()
     {
-        WeaponView.Unload();
+        UnloadTexture(minimap);
     }
     #endregion
 
@@ -49,7 +67,6 @@ public static class Gui
     /// </summary>
     private static void Crossair()
     {
-        Color color = new(0, 0, 0, 50);
         int crossWidth = 20;
         int crossHeight = 20;
         int crossWeight = 2;
@@ -67,36 +84,27 @@ public static class Gui
     #region debug
     private static void Debug()
     {
-        string? output = "";
-        foreach (string? text in DebugContent) output += text + "\n";
-        DrawText(output, 20, 20, 20, Color.Black);
-        DebugContent.Clear();
-
+        Vector3 p = GameLogic.Position;
+        DrawText(textePosition.Lire(new Vector3(MathF.Round(p.X, 1), MathF.Round(p.Y, 1), MathF.Round(p.Z, 1))), 20, 30, 20, Color.RayWhite);
         DrawFPS(10, 10);
-
-        /*
-        string? output2 = "";
-        foreach (string? text in ErrorContent) output2 += text + "\n";
-        DrawText(output2, 100, 20, 20, Color.Red);
-        */
     }
 
     #endregion
 
     private static void MiniMap()
     {
-        DrawTextureEx(Map.Cubicmap, new Vector2(GetScreenWidth() - Map.Cubicmap.Width * 4 - 20, 20), 0.0f, 4.0f,
+        DrawTextureEx(minimap, new Vector2(GetScreenWidth() - minimap.Width * 4 - 20, 20), 0.0f, 4.0f,
             Color.White);
-        DrawRectangleLines(GetScreenWidth() - Map.Cubicmap.Width * 4 - 20, 20, Map.Cubicmap.Width * 4,
-            Map.Cubicmap.Height * 4, Color.Green);
+        DrawRectangleLines(GetScreenWidth() - minimap.Width * 4 - 20, 20, minimap.Width * 4,
+            minimap.Height * 4, Color.Green);
 
         // Draw player position radar
-        Vector2 playerPos = new(GameLoop.camera.Position.X, GameLoop.camera.Position.Z);
+        Vector2 playerPos = new(GameLogic.Position.X, GameLogic.Position.Z);
 
         int playerCellX = (int)(playerPos.X - Map.MapPosition.X + 0.5f);
         int playerCellY = (int)(playerPos.Y - Map.MapPosition.Z + 0.5f);
 
-        DrawRectangle(GetScreenWidth() - Map.Cubicmap.Width * 4 - 20 + playerCellX * 4, 20 + playerCellY * 4, 4, 4,
+        DrawRectangle(GetScreenWidth() - minimap.Width * 4 - 20 + playerCellX * 4, 20 + playerCellY * 4, 4, 4,
             Color.Red);
     }
 
@@ -107,10 +115,10 @@ public static class Gui
 
         DrawRectangleRounded(healthBar, 0.3f, 2, new Color(100, 100, 100, 100));
         DrawText("Vie", 40, screenHeight - 50, 20, Color.Yellow);
-        DrawText($"{Player.Health}", 90, screenHeight - 70, 50, Color.Yellow);
+        DrawText(texteVie.Lire(Player.Health), 90, screenHeight - 70, 50, Color.Yellow);
 
         DrawRectangle(screenWidth - 220, screenHeight - 60, 200, 40, Color.Gray);
-        DrawText("Balles: " + Player.Bullet, screenWidth - 215, screenHeight - 55, 20, Color.White);
+        DrawText(texteBalles.Lire(Player.Bullet), screenWidth - 215, screenHeight - 55, 20, Color.White);
 
         if (Player.Bullet == 0)
         {
@@ -141,7 +149,7 @@ public static class Gui
         DrawPlayerElement(Player.Nom, ref hgt, tabWidth, tabPaddingR);
         hgt += 20;
         
-        foreach (Player plr in Player.PlayerList)
+        foreach (Player plr in Player.PlayerList.Values)
         {
             DrawPlayerElement(plr.Pseudo, ref hgt, tabWidth, tabPaddingR);
             hgt += 20;
@@ -198,8 +206,6 @@ public static class Gui
 
         int fontSize = 25;
         float decalage = 10;
-
-        Console.WriteLine(GameLoop.sensibilite * 10);
 
         //DrawRectangleRec(backRec, new(0, 0, 0, 100));
 
