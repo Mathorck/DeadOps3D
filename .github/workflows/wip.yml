@@ -2,6 +2,8 @@ name: Web wip
 on:
   push:
     branches: ["claude/web-wip"]
+permissions:
+  contents: write
 jobs:
   web:
     runs-on: ubuntu-latest
@@ -13,10 +15,12 @@ jobs:
       - name: Build
         run: |
           set +e
-          grep -n 'EmccExtraCFlags\|NativeFileReference' /usr/share/dotnet/packs/Microsoft.NET.Runtime.WebAssembly.Sdk/10*/Sdk/*.targets | head -20
           time dotnet publish web/DeadOpsArcade3D.Web.csproj -c Release > build.txt 2>&1; code=$?
           grep -E 'error|warning|Elapsed' build.txt | sort -u | head -40; tail -15 build.txt
           find web/bin -name index.html; find web/bin -name AppBundle -exec du -sh {} \;
           exit $code
-      - name: List
-        run: cd $(dirname $(find web/bin -name index.html | head -1)) && find . -type f -size +200k -exec ls -la {} \; | head -30; ls; ls _framework | head -60
+      - name: Push the page to a temporary branch
+        run: |
+          cd web/bin/Release/net10.0/browser-wasm/AppBundle
+          git init -q -b out . && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -q -m build
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" out:claude/web-wip-build
