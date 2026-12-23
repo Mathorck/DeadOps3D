@@ -54,7 +54,8 @@ await page.keyboard.press('Enter', { delay: 120 });
 await wait(3);
 await shoot('web-2-launcher');
 await page.keyboard.press('Enter', { delay: 120 });
-check(await becomes(page, () => document.getElementById('message').textContent === 'Cliquez pour jouer'), 'the game has not started');
+// Chrome may give the mouse to the game at once: the message is then never shown
+check(await becomes(page, () => document.getElementById('message').textContent === 'Cliquez pour jouer' || document.pointerLockElement !== null), 'the game has not started');
 await wait(3); // the first images are slow
 await shoot('web-3-game');
 await page.mouse.click(480, 270, { delay: 120 }); // gives the mouse to the game
