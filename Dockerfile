@@ -11,7 +11,7 @@ RUN dotnet publish --no-restore -c Release -a $TARGETARCH --self-contained false
 FROM mcr.microsoft.com/dotnet/runtime:10.0-noble-chiseled
 WORKDIR /app
 COPY --from=build /app .
-# TCP: the game. UDP: the list of games in the launcher
-EXPOSE 3855/tcp 3856/udp
+# 3855: the game, TCP for the events and UDP for the movements. 3856: the list of games in the launcher
+EXPOSE 3855/tcp 3855/udp 3856/udp
 # What follows the name of the image is the name of the game
 ENTRYPOINT ["dotnet", "DeadOpsArcade3D.dll", "--server"]

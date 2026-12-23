@@ -48,6 +48,9 @@ public class LocalPlayer
     /// <summary>Health left</summary>
     public float Health { get; set; } = MAX_HEALTH;
 
+    /// <summary>Id of the last player whose bullet hurt this one, null if there is none since the last start</summary>
+    public int? LastAttackerId { get; set; }
+
     /// <summary>Bullets left in the magazine</summary>
     public int Ammo { get; set; } = MAGAZINE_SIZE;
 

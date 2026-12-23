@@ -1,6 +1,7 @@
 namespace DeadOpsArcade3D.Interfaces.Services;
 
-using DeadOpsArcade3D.Models.Dtos;
+using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 using DeadOpsArcade3D.Models.Entities;
 
 /// <summary>Connection to the server</summary>
@@ -17,11 +18,20 @@ public interface IClientService
     void Disconnect();
 
     /// <summary>Gives the next received message, if there is one</summary>
-    bool TryReceive([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out DtoPlayerState[]? states);
+    bool TryReceive([NotNullWhen(true)] out IServerMessage? message);
 
-    /// <summary>The next message will say that the player fired</summary>
-    void Fire();
+    /// <summary>Enters the game. Call it once, when the game is loaded</summary>
+    void Join(LocalPlayer player);
 
-    /// <summary>Sends the player's state to the server</summary>
+    /// <summary>Tells the others that the player has fired</summary>
+    /// <param name="eye">Position of the eyes</param>
+    /// <param name="direction">Where the bullet goes (length 1)</param>
+    void Fire(Vector3 eye, Vector3 direction);
+
+    /// <summary>Tells the server that the player of this PC was killed</summary>
+    /// <param name="killerId">Player whose bullet killed</param>
+    void ReportDeath(int killerId);
+
+    /// <summary>Sends the position and the animation of the player. Call it 30 times per second</summary>
     void Send(LocalPlayer player);
 }
