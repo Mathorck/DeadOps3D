@@ -1,6 +1,7 @@
 namespace DeadOpsArcade3D.Renderables.Widgets;
 
 using System.Numerics;
+using DeadOpsArcade3D.Graphics;
 using DeadOpsArcade3D.Interfaces;
 using DeadOpsArcade3D.Models.Dtos;
 using static Raylib_cs.Raylib;
@@ -10,21 +11,21 @@ using static Raylib_cs.Raylib;
 /// </summary>
 public class ServerRow : IWidget
 {
+    private const float TEXT_SIZE = 3f, SMALL_SIZE = 2.4f; // in units of the layout
+
     private readonly DtoFoundServer _server;
     private readonly Rectangle _area;
+    private readonly Color _color;
 
     /// <summary>Creates a row</summary>
     /// <param name="server">Game found on the network</param>
-    /// <param name="index">Position in the list</param>
-    public ServerRow(DtoFoundServer server, int index)
+    /// <param name="area">Position and size of the row</param>
+    /// <param name="color">Colour of the row under the mouse</param>
+    public ServerRow(DtoFoundServer server, Rectangle area, Color color)
     {
         _server = server;
-        _area = new Rectangle(
-            GetScreenWidth() / 2 - WidgetLayout.ServerWidth / 2,
-            WidgetLayout.TopMenuHeight + (index + 1) * (WidgetLayout.ServerHeight + WidgetLayout.SpaceBetweenServers),
-            WidgetLayout.ServerWidth,
-            WidgetLayout.ServerHeight
-        );
+        _area = area;
+        _color = color;
     }
 
     /// <inheritdoc />
@@ -36,12 +37,17 @@ public class ServerRow : IWidget
     /// <inheritdoc />
     public void Draw()
     {
-        DrawRectangleRec(_area, CheckCollision(GetMousePosition()) ? Color.Gray : Color.DarkGray);
+        float unit = UiLayout.Unit, padding = 2 * unit, small = SMALL_SIZE * unit;
+        bool hovered = CheckCollision(GetMousePosition());
+        DrawRectangleRec(_area, hovered ? UiColors.RowHover : UiColors.Row);
+        if (hovered) DrawRectangleRec(_area with { Width = unit * 0.7f }, _color);
 
-        int fontSize = WidgetLayout.FontSize * 3 / 4, y = (int)(_area.Y + _area.Height / 2) - fontSize / 2;
-        string players = _server.PlayerCount == 1 ? "1 joueur" : $"{_server.PlayerCount} joueurs";
-        DrawText(_server.Name, (int)_area.X + fontSize, y, fontSize, Color.White);
-        DrawText(_server.Ip, (int)(_area.X + _area.Width * 0.52f), y, fontSize, Color.LightGray);
-        DrawText(players, (int)(_area.X + _area.Width) - MeasureText(players, fontSize) - fontSize, y, fontSize, Color.White);
+        string right = hovered ? "Rejoindre" : _server.PlayerCount == 1 ? "1 joueur" : $"{_server.PlayerCount} joueurs";
+        float smallY = _area.Y + (_area.Height - small) / 2, rightX = _area.X + _area.Width - padding - UiText.Measure(right, small);
+        float ipX = _area.X + _area.Width * 0.54f;
+        float size = UiText.Fit(_server.Name, TEXT_SIZE * unit, ipX - _area.X - 2 * padding);
+        UiText.Draw(_server.Name, _area.X + padding, _area.Y + (_area.Height - size) / 2, size, UiColors.Text);
+        UiText.Draw(_server.Ip, ipX, smallY, small, UiColors.Dim);
+        UiText.Draw(right, rightX, smallY, small, hovered ? _color : UiColors.Text);
     }
 }

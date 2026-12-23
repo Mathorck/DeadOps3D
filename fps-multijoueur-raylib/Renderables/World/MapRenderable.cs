@@ -33,7 +33,7 @@ public unsafe class MapRenderable : IRenderable
     /// <inheritdoc />
     public void Load()
     {
-        Image image = LoadImage(MapFile.PATH);
+        Image image = MapFile.CreateImage(_map);
         Mesh source = GenMeshCubicmap(image, Vector3.One);
         UnloadImage(image);
         int l = (_map.Width + Visibility.CHUNK_SIZE - 1) / Visibility.CHUNK_SIZE, h = (_map.Depth + Visibility.CHUNK_SIZE - 1) / Visibility.CHUNK_SIZE;

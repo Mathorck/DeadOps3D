@@ -40,6 +40,7 @@
         <GameFile Include="../fps-multijoueur-raylib/ressources/model3d/ammo/bullet.glb" Folder="model3d/ammo"/>
         <GameFile Include="../fps-multijoueur-raylib/ressources/model3d/character/*.glb" Exclude="../fps-multijoueur-raylib/ressources/model3d/character/greenman.glb" Folder="model3d/character"/>
         <GameFile Include="../fps-multijoueur-raylib/ressources/model3d/scattergun.glb" Folder="model3d"/>
+        <GameFile Include="../fps-multijoueur-raylib/ressources/fonts/ChakraPetch-SemiBold.ttf" Folder="fonts"/>
         <GameFile Include="../fps-multijoueur-raylib/ressources/sound/bullet.wav" Folder="sound"/>
         <GameFile Include="../fps-multijoueur-raylib/ressources/textures/Map.png;../fps-multijoueur-raylib/ressources/textures/Under.png" Folder="textures"/>
         <WasmFilesToIncludeInFileSystem Include="@(GameFile)" TargetPath="ressources/%(GameFile.Folder)/%(Filename)%(Extension)"/>

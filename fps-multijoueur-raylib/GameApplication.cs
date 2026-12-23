@@ -29,6 +29,10 @@ public class GameApplication
     private readonly string _address;
     private IScreen? _screen;
 
+    // Shared by the screens before the game, null during a game
+    private LauncherScene? _scene;
+    private TitleSign? _title;
+
     /// <summary>Creates the application. The window is opened by Open</summary>
     /// <param name="settings">Settings of the player</param>
     /// <param name="nickname">Nickname of the player</param>
@@ -71,6 +75,7 @@ public class GameApplication
 
         IScreen previous = _screen;
         previous.Unload();
+        if (next == NextScreen.Game || (next != NextScreen.Launcher && _display.HasWindow)) CloseScene();
         // A web page cannot close itself: goes back to the start instead
         if (next == NextScreen.Quit && !_display.HasWindow)
             _screen = previous is NicknameScreen ? CreateNickname() : CreateLauncher("");
@@ -88,20 +93,39 @@ public class GameApplication
     /// <summary>Saves the settings and closes the window</summary>
     public void Close()
     {
+        UiText.Unload();
         _display.Close();
     }
 
     private IScreen CreateNickname()
     {
-        return new NicknameScreen(_nickname, _display);
+        (LauncherScene scene, TitleSign title) = OpenScene();
+        return new NicknameScreen(_nickname, _display, scene, title);
     }
 
     private IScreen CreateLauncher(string message)
     {
-        Psx psx = new(_settings, new MapService()); // no map in the launcher
-        SkinSelector skinSelector = new(_settings, psx, new CharacterModels(psx));
-        SettingsMenu settingsMenu = new(_settings, _display, "Retour");
-        return new LauncherScreen(_display, _nickname, _client, _server, _discovery, settingsMenu, skinSelector, message, _address);
+        (LauncherScene scene, TitleSign title) = OpenScene();
+        return new LauncherScreen(_display, _nickname, _client, _server, _discovery, new SettingsMenu(_settings, _display),
+            new SkinSelector(_settings, scene), scene, title, message, _address);
+    }
+
+    private (LauncherScene Scene, TitleSign Title) OpenScene()
+    {
+        if (_scene == null)
+        {
+            FullScreenMessage.Draw("Chargement...", Color.Black, Color.RayWhite);
+            _scene = new LauncherScene(_settings);
+            _scene.Load();
+            _title = new TitleSign();
+        }
+        return (_scene, _title!);
+    }
+
+    private void CloseScene()
+    {
+        _scene?.Unload();
+        _scene = null;
     }
 
     /// <summary>Every game starts with new objects, so nothing is left from the previous one</summary>

@@ -1,8 +1,10 @@
 namespace DeadOpsArcade3D.Screens;
 
+using DeadOpsArcade3D.Graphics;
 using DeadOpsArcade3D.Interfaces;
 using DeadOpsArcade3D.Interfaces.Services;
 using DeadOpsArcade3D.Models.Enums;
+using DeadOpsArcade3D.Renderables;
 using DeadOpsArcade3D.Renderables.Widgets;
 using DeadOpsArcade3D.Services.Settings;
 using static Raylib_cs.Raylib;
@@ -12,22 +14,31 @@ using static Raylib_cs.Raylib;
 /// </summary>
 public class NicknameScreen : IScreen
 {
-    private const string TITLE = "Bienvenue !";
     private const int MIN_LENGTH = 3;
+    private const string SEPARATORS = ",;|"; // used in network messages
 
     private readonly INicknameService _nickname;
     private readonly IDisplayService _display;
-    private readonly TextField _field = new("Pseudo", NicknameService.MAX_LENGTH, Color.Black);
-    private readonly Button _play = new("JOUER", Color.Blue, Color.DarkBlue, Color.White);
+    private readonly LauncherScene _scene;
+    private readonly TitleSign _title;
+    private readonly TextField _field = new("Pseudo", NicknameService.MAX_LENGTH, UiColors.Cyan, character => character >= ' ' && !SEPARATORS.Contains(character));
+    private readonly Button _continue = new("Continuer", UiColors.Cyan);
     private string _error = "";
 
     /// <summary>Creates the screen</summary>
-    public NicknameScreen(INicknameService nickname, IDisplayService display)
+    /// <param name="nickname">Name to ask for</param>
+    /// <param name="display">Window</param>
+    /// <param name="scene">Background, already loaded</param>
+    /// <param name="title">Name of the game</param>
+    public NicknameScreen(INicknameService nickname, IDisplayService display, LauncherScene scene, TitleSign title)
     {
         _nickname = nickname;
         _display = display;
+        _scene = scene;
+        _title = title;
         _nickname.Load();
         _field.Text = _nickname.Nickname;
+        _field.IsActive = true; // always, there is only one field
     }
 
     /// <inheritdoc />
@@ -36,40 +47,30 @@ public class NicknameScreen : IScreen
         if (_display.IsCloseRequested || IsKeyPressed(KeyboardKey.Escape)) return NextScreen.Quit;
         _display.Update();
 
-        // Computed every frame, because the size of the window can change
-        int width = GetScreenWidth() / 2, height = GetScreenHeight() / 10, fontSize = GetScreenHeight() / 30;
-        float x = (GetScreenWidth() - width) * 0.5f, y = GetScreenHeight() * 0.42f;
-        _field.Area = new Rectangle(x, y, width, height);
-        _play.Area = new Rectangle(x, y + height + fontSize, width, height);
+        float unit = UiLayout.Unit, x = UiLayout.Margin, y = 40 * unit, width = 58 * unit;
+        _field.Area = new Rectangle(x, y, width, 9 * unit);
+        _continue.Area = new Rectangle(x, y + 12 * unit, 30 * unit, 8 * unit);
+        _field.ReadKeyboard();
 
-        _field.CheckCollision(_field.Area.Position + _field.Area.Size / 2); // always active, there is only one field
-        for (int key = GetCharPressed(); key > 0; key = GetCharPressed())
-            if (key is not (',' or ';' or '|')) // separators used in network messages
-                _field.AddChar((char)key);
-        if (IsKeyPressed(KeyboardKey.Backspace) || IsKeyPressedRepeat(KeyboardKey.Backspace))
-            _field.RemoveChar();
-
-        bool valid = false;
-        bool hovered = _play.CheckCollision(GetMousePosition());
-        SetMouseCursor(hovered ? MouseCursor.PointingHand : MouseCursor.Default);
-
-        if (IsKeyPressed(KeyboardKey.Enter) || (hovered && IsMouseButtonReleased(MouseButton.Left)))
+        bool isValid = false;
+        if (IsKeyPressed(KeyboardKey.Enter) || _continue.IsClicked)
         {
-            valid = _field.Text.Trim().Length >= MIN_LENGTH;
-            _error = valid ? "" : $"Le pseudo doit contenir au moins {MIN_LENGTH} caractères";
+            isValid = _field.Text.Trim().Length >= MIN_LENGTH;
+            _error = isValid ? "" : $"Le pseudo doit contenir au moins {MIN_LENGTH} caractères";
         }
+        SetMouseCursor(_continue.CheckCollision(GetMousePosition()) ? MouseCursor.PointingHand : MouseCursor.Default);
 
         BeginDrawing();
-        ClearBackground(Color.RayWhite);
-        int titleSize = Math.Min(GetScreenHeight() / 7, GetScreenWidth() / 10);
-        DrawText(TITLE, (GetScreenWidth() - MeasureText(TITLE, titleSize)) / 2, GetScreenHeight() / 7, titleSize, Color.Black);
+        _scene.Draw(UiLayout.RightOf(new Rectangle(x, y, width, 0)), false);
+        DrawRectangleGradientH(0, 0, (int)(x + width * 1.6f), GetScreenHeight(), UiColors.Panel, ColorAlpha(UiColors.Panel, 0));
+        _title.Draw(x, x, 8 * unit);
+        UiText.Draw("Choisissez votre pseudo", x, y - 8 * unit, 4.6f * unit, UiColors.Text);
         _field.Draw();
-        _field.DrawBorder(1);
-        _play.Draw();
-        DrawText(_error, (GetScreenWidth() - MeasureText(_error, fontSize)) / 2, (int)(y + 2 * height + 2 * fontSize), fontSize, Color.Red);
+        _continue.Draw();
+        UiText.Draw(_error, x, y + 23 * unit, 3 * unit, UiColors.Error);
         EndDrawing();
 
-        if (!valid) return null;
+        if (!isValid) return null;
         _nickname.Save(_field.Text.Trim());
         return NextScreen.Launcher;
     }

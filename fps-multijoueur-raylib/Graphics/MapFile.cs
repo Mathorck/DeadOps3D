@@ -1,5 +1,6 @@
 namespace DeadOpsArcade3D.Graphics;
 
+using DeadOpsArcade3D.Interfaces.Services;
 using static Raylib_cs.Raylib;
 
 /// <summary>The image that describes the map: a white pixel is a wall</summary>
@@ -18,5 +19,16 @@ public static class MapFile
             walls[x, y] = GetImageColor(image, x, y).R == 255;
         UnloadImage(image);
         return walls;
+    }
+
+    /// <summary>Draws the walls in an image, as in the file</summary>
+    public static Image CreateImage(IMapService map)
+    {
+        Image image = GenImageColor(map.Width, map.Depth, Color.Black);
+        for (int x = 0; x < map.Width; x++)
+        for (int y = 0; y < map.Depth; y++)
+            if (map.IsWall(x, y))
+                ImageDrawPixel(ref image, x, y, Color.White);
+        return image;
     }
 }
