@@ -30,6 +30,9 @@ public class WebDisplayService : IDisplayService
     public bool IsMouseLost { get; set; }
 
     /// <inheritdoc />
+    public bool IsTouch { get; init; }
+
+    /// <inheritdoc />
     public void Open()
     {
         InitWindow(_width, _height, "Dead Ops 3D");

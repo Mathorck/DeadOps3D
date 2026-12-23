@@ -51,6 +51,12 @@ public class LocalPlayer
     /// <summary>Bullets left in the magazine</summary>
     public int Ammo { get; set; } = MAGAZINE_SIZE;
 
+    /// <summary>Number of players killed, counted by the server</summary>
+    public int Kills { get; set; }
+
+    /// <summary>Number of deaths, counted by the server</summary>
+    public int Deaths { get; set; }
+
     /// <summary>Animation the other players see</summary>
     public AnimationState Animation { get; set; } = AnimationState.Idle;
 

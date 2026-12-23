@@ -12,6 +12,9 @@ public interface IDisplayService
     /// <summary>True if the system took the mouse back during a game, as a browser does with Escape</summary>
     bool IsMouseLost { get; }
 
+    /// <summary>True on a phone or a tablet: there is no mouse and no keyboard</summary>
+    bool IsTouch { get; }
+
     /// <summary>Opens the window and the sound</summary>
     void Open();
 

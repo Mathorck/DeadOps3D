@@ -30,6 +30,12 @@ public class Player
     /// <summary>Last height of the feet received</summary>
     public float ServerFeet { get; set; }
 
+    /// <summary>Number of players killed, counted by the server</summary>
+    public int Kills { get; set; }
+
+    /// <summary>Number of deaths, counted by the server</summary>
+    public int Deaths { get; set; }
+
     /// <summary>Angle the player is facing, in radians</summary>
     public float Angle { get; set; }
 

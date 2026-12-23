@@ -32,6 +32,9 @@ public class DisplayService : IDisplayService
     public bool IsMouseLost => false;
 
     /// <inheritdoc />
+    public bool IsTouch => false;
+
+    /// <inheritdoc />
     public void Open()
     {
         InitWindow(0, 0, "Dead Ops 3D"); // 0 = size of the screen
