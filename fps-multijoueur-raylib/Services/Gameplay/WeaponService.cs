@@ -35,7 +35,7 @@ public class WeaponService : IWeaponService
         if (input.Fire && _player.Ammo > 0 && !_reloadTimer.IsRunning && !_fireTimer.IsRunning)
         {
             _bullets.Fire(_player.Position, _player.Direction, null);
-            _client.Fire();
+            _client.Fire(_player.Position, _player.Direction);
             _player.Ammo--;
             _fireTimer.Start();
             Fired?.Invoke();

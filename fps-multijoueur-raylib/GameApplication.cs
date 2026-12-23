@@ -143,11 +143,11 @@ public class GameApplication
     {
         ILocalPlayerService localPlayer = new LocalPlayerService(_map, _nickname, _settings);
         IBulletService bullets = new BulletService(_map, localPlayer);
-        IRemotePlayerService remotePlayers = new RemotePlayerService(bullets);
+        IRemotePlayerService remotePlayers = new RemotePlayerService();
         IWeaponService weapon = new WeaponService(localPlayer, bullets, _client);
         IEmoteService emotes = new EmoteService();
         IKillFeedService killFeed = new KillFeedService();
-        IGameplayService gameplay = new GameplayService(_client, localPlayer, remotePlayers, weapon, bullets, emotes);
+        IGameplayService gameplay = new GameplayService(_client, localPlayer, remotePlayers, weapon, bullets, emotes, killFeed);
         ISoundService sound = new SoundService(bullets, localPlayer);
 
         Psx psx = new(_settings, _map);

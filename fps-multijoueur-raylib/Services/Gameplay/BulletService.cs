@@ -64,7 +64,9 @@ public class BulletService : IBulletService
             // Only other players' bullets hurt the local player
             if (bullet.Sender != null && _localPlayer.IsHit(position, HALF_SIZE))
             {
-                _localPlayer.Player.Health -= DAMAGE;
+                LocalPlayer player = _localPlayer.Player;
+                if (player.Health > 0) player.LastAttackerId = bullet.Sender.Id; // the next bullets do not kill twice
+                player.Health -= DAMAGE;
                 return true;
             }
         }
