@@ -49,7 +49,7 @@
     <PropertyGroup>
         <RaylibTag>6.0</RaylibTag>
         <RaylibSource>$(MSBuildThisFileDirectory)raylib-src/</RaylibSource>
-        <EmccExtraCFlags>$(EmccExtraCFlags) -DPLATFORM_WEB -DGRAPHICS_API_OPENGL_ES3 -D_GNU_SOURCE -sUSE_GLFW=3 -Wno-everything</EmccExtraCFlags>
+        <EmccExtraCFlags>$(EmccExtraCFlags);-DPLATFORM_WEB;-DGRAPHICS_API_OPENGL_ES3;-D_GNU_SOURCE;-sUSE_GLFW=3;-Wno-everything</EmccExtraCFlags>
     </PropertyGroup>
 
     <ItemGroup>
