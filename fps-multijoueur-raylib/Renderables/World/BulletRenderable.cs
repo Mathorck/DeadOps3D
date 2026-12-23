@@ -10,6 +10,8 @@ using static Raylib_cs.Raylib;
 /// <summary>Draws the bullets in flight</summary>
 public class BulletRenderable : IRenderable
 {
+    private const float LENGTH = 0.1f;
+
     private readonly IBulletService _bullets;
     private readonly Psx _psx;
     private readonly Lighting _lighting;
@@ -30,6 +32,7 @@ public class BulletRenderable : IRenderable
     {
         _model = LoadModel("ressources/model3d/ammo/bullet.glb");
         MeshBuilder.UnloadUnusedTextures(_model);
+        _model.Transform = Matrix4x4.Transpose(LayDown(GetModelBoundingBox(_model))); // Raylib stores its matrices the other way round
         for (int i = 0; i < _model.MaterialCount; i++)
         {
             _model.Materials[i].Shader = _psx.ObjectShader;
@@ -45,7 +48,7 @@ public class BulletRenderable : IRenderable
             Vector3 position = Vector3.Lerp(bullet.PreviousPosition, bullet.Position, frame.Alpha);
             if (!_visibility.IsVisible(position, 0.1f)) continue;
             DrawModelEx(_model, position, Vector3.UnitY, MathF.Atan2(bullet.Direction.X, bullet.Direction.Z) * 180f / MathF.PI,
-                new Vector3(0.01f), Color.White);
+                Vector3.One, Color.White);
         }
     }
 
@@ -55,5 +58,14 @@ public class BulletRenderable : IRenderable
         for (int i = 0; i < _model.MaterialCount; i++)
             MeshBuilder.UnloadOwnTexture(_model.Materials[i].Maps[(int)MaterialMapIndex.Albedo].Texture);
         UnloadModel(_model);
+    }
+
+    /// <summary>
+    ///     The bullet stands up in its file, at any size: puts it in the direction of the shot, centred, with the right length
+    /// </summary>
+    private static Matrix4x4 LayDown(BoundingBox box)
+    {
+        return Matrix4x4.CreateTranslation(-(box.Min + box.Max) / 2) * Matrix4x4.CreateRotationX(MathF.PI / 2) *
+               Matrix4x4.CreateScale(LENGTH / (box.Max.Y - box.Min.Y));
     }
 }
