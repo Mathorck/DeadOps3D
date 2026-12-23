@@ -12,6 +12,7 @@ using static Raylib_cs.Raylib;
 public class ServerRow : IWidget
 {
     private const float TEXT_SIZE = 3f, SMALL_SIZE = 2.4f; // in units of the layout
+    private const string WIDEST_COUNT = "99 joueurs";
 
     private readonly DtoFoundServer _server;
     private readonly Rectangle _area;
@@ -44,7 +45,7 @@ public class ServerRow : IWidget
 
         string right = hovered ? "Rejoindre" : _server.PlayerCount == 1 ? "1 joueur" : $"{_server.PlayerCount} joueurs";
         float smallY = _area.Y + (_area.Height - small) / 2, rightX = _area.X + _area.Width - padding - UiText.Measure(right, small);
-        float ipX = _area.X + _area.Width * 0.54f;
+        float ipX = _area.X + _area.Width - 2 * padding - UiText.Measure(WIDEST_COUNT, small) - UiText.Measure(_server.Ip, small);
         float size = UiText.Fit(_server.Name, TEXT_SIZE * unit, ipX - _area.X - 2 * padding);
         UiText.Draw(_server.Name, _area.X + padding, _area.Y + (_area.Height - size) / 2, size, UiColors.Text);
         UiText.Draw(_server.Ip, ipX, smallY, small, UiColors.Dim);

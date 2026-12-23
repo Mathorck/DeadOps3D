@@ -19,6 +19,7 @@ public class LauncherScreen : IScreen
     private const int MAX_ADDRESS_LENGTH = 20;
     private const float HEADING_SIZE = 4.6f, TEXT_SIZE = 3f, SMALL_SIZE = 2.4f; // in units of the layout
     private const float ROW_HEIGHT = 6.5f, ROW_STEP = 7.3f;
+    private const float MIN_STAGE_WIDTH = 24;
 
     private static readonly Color _playColor = UiColors.Cyan, _hostColor = UiColors.Orange, _skinColor = UiColors.Green, _settingsColor = UiColors.Pink;
 
@@ -41,7 +42,7 @@ public class LauncherScreen : IScreen
     private int _firstServer;
 
     private readonly TextField _serverName;
-    private readonly CheckBox _serverOnly = new("Serveur seul, sans jouer sur ce PC", _hostColor);
+    private readonly CheckBox _serverOnly = new("Serveur seul, sans jouer", _hostColor);
     private readonly Button _host = new("Héberger", _hostColor);
     private readonly Button _copyLink = new("Copier le lien");
     private readonly string? _localAddress;
@@ -188,7 +189,9 @@ public class LauncherScreen : IScreen
         float unit = UiLayout.Unit;
         bool isSkinPage = _currentPage == LauncherPage.Skin;
         Rectangle panel = _currentPage == LauncherPage.Settings ? UiLayout.WidePanel : UiLayout.Panel;
-        _scene.Draw(isSkinPage ? UiLayout.Stage : UiLayout.RightOf(panel), isSkinPage);
+        Rectangle stage = isSkinPage ? UiLayout.Stage : UiLayout.RightOf(panel);
+        if (stage.Width < MIN_STAGE_WIDTH * unit) stage.X += MIN_STAGE_WIDTH * unit; // no space: the character leaves the window
+        _scene.Draw(stage, isSkinPage);
 
         // The menu must be readable over any wall
         DrawRectangleGradientH(0, 0, (int)(56 * unit), GetScreenHeight(), UiColors.Panel, ColorAlpha(UiColors.Panel, 0));
@@ -232,14 +235,14 @@ public class LauncherScreen : IScreen
         Rectangle content = DrawPanel("Parties sur le réseau");
         Rectangle direct = new(content.X, content.Y + content.Height - 8 * unit, content.Width, 8 * unit);
         bool isClickable = DrawAddress(direct);
-        UiText.Draw("Ou entrez l'adresse du PC qui héberge", content.X, direct.Y - 4.5f * unit, TEXT_SIZE * unit, UiColors.Dim);
+        UiText.Draw("Ou entrez l'adresse du PC hôte", content.X, direct.Y - 4.5f * unit, TEXT_SIZE * unit, UiColors.Dim);
 
         DtoFoundServer[] servers = _search!.Servers;
         if (servers.Length == 0)
         {
             string dots = new('.', (int)(GetTime() * 2) % 4);
             UiText.Draw("Recherche" + dots, content.X, content.Y, TEXT_SIZE * unit, UiColors.Text);
-            UiText.Draw("Les parties ouvertes sur le même réseau apparaissent ici.", content.X, content.Y + 5 * unit, SMALL_SIZE * unit, UiColors.Dim);
+            UiText.Draw("Les parties du réseau apparaissent ici.", content.X, content.Y + 5 * unit, SMALL_SIZE * unit, UiColors.Dim);
             return isClickable;
         }
 
@@ -263,10 +266,10 @@ public class LauncherScreen : IScreen
     {
         float unit = UiLayout.Unit;
         Rectangle content = DrawPanel("Rejoindre une partie");
-        UiText.Draw("Entrez l'adresse du PC qui héberge la partie.", content.X, content.Y, TEXT_SIZE * unit, UiColors.Text);
+        UiText.Draw("Entrez l'adresse du PC hôte.", content.X, content.Y, TEXT_SIZE * unit, UiColors.Text);
         _address.IsActive = true; // always, there is only one field
         bool isClickable = DrawAddress(new Rectangle(content.X, content.Y + 6 * unit, content.Width, 8 * unit));
-        DrawLines(content.X, content.Y + 19 * unit, content.Width, "Si le navigateur demande l'accès au réseau local, acceptez :", "la partie se trouve sur un PC du même réseau.");
+        DrawLines(content.X, content.Y + 19 * unit, content.Width, "Acceptez l'accès au réseau local si le", "navigateur le demande : la partie est", "sur un PC du même réseau.");
         return isClickable;
     }
 
@@ -282,7 +285,7 @@ public class LauncherScreen : IScreen
         _join.Draw();
 
         string address = _address.Text;
-        if (_join.IsClicked && address.Length == 0) _error = "Entrez d'abord une adresse, par exemple 192.168.1.20";
+        if (_join.IsClicked && address.Length == 0) _error = "Entrez une adresse, comme 192.168.1.20";
         else if (address.Length > 0 && (_join.IsClicked || (_address.IsActive && IsKeyPressed(KeyboardKey.Enter)))) Join(address);
         return _join.CheckCollision(GetMousePosition());
     }
@@ -302,11 +305,11 @@ public class LauncherScreen : IScreen
         _serverOnly.Area = new Rectangle(x, y + 15.5f * unit, content.Width, 4 * unit);
         _serverOnly.ReadMouse();
         _serverOnly.Draw();
-        _host.Area = new Rectangle(x, y + 22.5f * unit, 26 * unit, 8 * unit);
+        DrawLines(x + 6 * unit, y + 20.3f * unit, content.Width - 6 * unit, "Le jeu se ferme, le serveur continue.");
+        _host.Area = new Rectangle(x, y + 25 * unit, 26 * unit, 8 * unit);
         _host.Draw();
-        if (_serverOnly.IsChecked) DrawLines(x + 28 * unit, y + 25.3f * unit, content.Width - 28 * unit, "Le jeu se ferme, le serveur reste ouvert.");
 
-        DrawWebLink(content with { Y = y + 36 * unit });
+        DrawWebLink(content with { Y = y + 36.5f * unit });
         if (_host.IsClicked || IsKeyPressed(KeyboardKey.Enter)) Host();
         Vector2 mouse = GetMousePosition();
         return _host.CheckCollision(mouse) || _serverOnly.CheckCollision(mouse) || (_localAddress != null && _copyLink.CheckCollision(mouse));
@@ -321,7 +324,7 @@ public class LauncherScreen : IScreen
         }
         catch (SocketException)
         {
-            _error = "Impossible d'héberger : une partie est déjà ouverte sur ce PC";
+            _error = "Une partie est déjà ouverte sur ce PC";
             return;
         }
 
@@ -333,19 +336,16 @@ public class LauncherScreen : IScreen
     private void DrawWebLink(Rectangle area)
     {
         if (_localAddress == null) return;
-        float unit = UiLayout.Unit, buttonWidth = 26 * unit, textWidth = area.Width - buttonWidth - 2 * unit;
-        _copyLink.Area = new Rectangle(area.X + area.Width - buttonWidth, area.Y, buttonWidth, 8 * unit);
-        _copyLink.Draw();
-        if (_copyLink.IsClicked)
-        {
-            SetClipboardText($"{NetworkSettings.WEB_URL}?join={_localAddress}");
-            _isLinkCopied = true;
-        }
+        float unit = UiLayout.Unit;
+        UiText.Draw($"Adresse de ce PC : {_localAddress}", area.X, area.Y, TEXT_SIZE * unit, UiColors.Text);
+        string help = _isLinkCopied ? "Lien copié. À ouvrir dans Chrome ou Edge." : "Le lien permet de jouer dans un navigateur.";
+        UiText.Draw(help, area.X, area.Y + 4 * unit, UiText.Fit(help, SMALL_SIZE * unit, area.Width), _isLinkCopied ? _hostColor : UiColors.Dim);
 
-        string address = $"Adresse de ce PC : {_localAddress}";
-        string help = _isLinkCopied ? "Lien copié. À ouvrir dans Chrome ou Edge." : "Pour jouer dans un navigateur :";
-        UiText.Draw(address, area.X, area.Y + 0.6f * unit, UiText.Fit(address, TEXT_SIZE * unit, textWidth), UiColors.Text);
-        UiText.Draw(help, area.X, area.Y + 4.8f * unit, UiText.Fit(help, SMALL_SIZE * unit, textWidth), _isLinkCopied ? _hostColor : UiColors.Dim);
+        _copyLink.Area = new Rectangle(area.X, area.Y + 7.6f * unit, 26 * unit, 7 * unit);
+        _copyLink.Draw();
+        if (!_copyLink.IsClicked) return;
+        SetClipboardText($"{NetworkSettings.WEB_URL}?join={_localAddress}");
+        _isLinkCopied = true;
     }
 
     /// <summary>Draws the panel of a page, with the error if there is one</summary>

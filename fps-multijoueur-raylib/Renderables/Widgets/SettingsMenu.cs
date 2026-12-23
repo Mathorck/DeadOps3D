@@ -184,7 +184,7 @@ public class SettingsMenu : IWidget
             _display.Apply();
         }
 
-        if (settings.VSync) Note("Avec la synchronisation verticale, le jeu ne dépasse jamais la fréquence de l'écran.");
+        if (settings.VSync) Note("Les FPS ne dépassent pas la fréquence de l'écran.");
     }
 
     private void DrawGraphics(GameSettings settings)

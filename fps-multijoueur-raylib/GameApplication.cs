@@ -93,7 +93,6 @@ public class GameApplication
     /// <summary>Saves the settings and closes the window</summary>
     public void Close()
     {
-        UiText.Unload();
         _display.Close();
     }
 

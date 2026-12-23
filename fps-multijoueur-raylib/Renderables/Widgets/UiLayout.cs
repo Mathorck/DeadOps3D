@@ -15,7 +15,7 @@ public static class UiLayout
     public static float Margin => MARGIN * Unit;
 
     /// <summary>Panel of the current page, on the right of the menu</summary>
-    public static Rectangle Panel => GetPanel(Math.Clamp(GetScreenWidth() / Unit * 0.42f, 56, 78));
+    public static Rectangle Panel => GetPanel(Math.Clamp(GetScreenWidth() / Unit * 0.42f, 64, 78));
 
     /// <summary>Panel of the settings, which need more space</summary>
     public static Rectangle WidePanel => GetPanel(Math.Min(GetScreenWidth() / Unit - PANEL_LEFT - MARGIN, 92));
