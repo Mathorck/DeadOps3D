@@ -118,6 +118,7 @@ public class LocalPlayerService : ILocalPlayerService
     public void Animate(in PlayerInput input)
     {
         _punchTimer.Update(GameplayService.STEP);
+        if (input.Emote != null) _punchTimer.Reset(); // an emote right after a shot must be seen
 
         AnimationState animation;
         bool crouching = Player.IsCrouching && Player.IsOnGround;

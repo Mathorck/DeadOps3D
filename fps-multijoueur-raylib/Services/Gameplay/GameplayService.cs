@@ -20,18 +20,20 @@ public class GameplayService : IGameplayService
     private readonly IRemotePlayerService _remotePlayers;
     private readonly IWeaponService _weapon;
     private readonly IBulletService _bullets;
+    private readonly IEmoteService _emotes;
     private int _tick;
     private bool _knowsOthers;
 
     /// <summary>Groups the rules of the game</summary>
     public GameplayService(IClientService client, ILocalPlayerService localPlayer, IRemotePlayerService remotePlayers,
-        IWeaponService weapon, IBulletService bullets)
+        IWeaponService weapon, IBulletService bullets, IEmoteService emotes)
     {
         _client = client;
         _localPlayer = localPlayer;
         _remotePlayers = remotePlayers;
         _weapon = weapon;
         _bullets = bullets;
+        _emotes = emotes;
     }
 
     /// <inheritdoc />
@@ -50,6 +52,9 @@ public class GameplayService : IGameplayService
 
         // The menu stops the player, but a jump goes on until the ground
         PlayerInput move = paused ? new PlayerInput() : input;
+        if (StopsEmote(move)) _emotes.Stop();
+        _emotes.Update();
+        move.Emote = _emotes.Current;
         _localPlayer.Move(move);
         if (!paused) _weapon.Update(input);
         _localPlayer.Animate(move);
@@ -60,8 +65,14 @@ public class GameplayService : IGameplayService
         if (++_tick % TICKS_PER_SEND == 0) _client.Send(player);
     }
 
+    private static bool StopsEmote(in PlayerInput input)
+    {
+        return input.Forward || input.Backward || input.Left || input.Right || input.Jump || input.Crouch || input.Fire || input.Reload;
+    }
+
     private void Spawn()
     {
+        _emotes.Stop();
         _localPlayer.Spawn(_remotePlayers.Players.Values.Select(player => player.ServerPosition));
     }
 }

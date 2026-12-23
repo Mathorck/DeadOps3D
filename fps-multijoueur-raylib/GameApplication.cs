@@ -134,7 +134,8 @@ public class GameApplication
         IBulletService bullets = new BulletService(_map, localPlayer);
         IRemotePlayerService remotePlayers = new RemotePlayerService(bullets);
         IWeaponService weapon = new WeaponService(localPlayer, bullets, _client);
-        IGameplayService gameplay = new GameplayService(_client, localPlayer, remotePlayers, weapon, bullets);
+        IEmoteService emotes = new EmoteService();
+        IGameplayService gameplay = new GameplayService(_client, localPlayer, remotePlayers, weapon, bullets, emotes);
         ISoundService sound = new SoundService(bullets, localPlayer);
 
         Psx psx = new(_settings, _map);
@@ -156,12 +157,13 @@ public class GameApplication
             new MiniMapRenderable(localPlayer),
             new HealthAndAmmoRenderable(localPlayer, _settings),
             new PlayerListRenderable(localPlayer, remotePlayers, _settings),
+            new EmoteWheelRenderable(emotes),
             menu,
             new DebugInfoRenderable(localPlayer, _settings)
         };
         GameRenderer renderer = new(_settings, localPlayer, psx, lighting, visibility, world,
             new WeaponRenderable(weapon, localPlayer, psx, lighting), hud);
 
-        return new GameScreen(_display, _settings, _client, _map, localPlayer, gameplay, sound, renderer, menu);
+        return new GameScreen(_display, _settings, _client, _map, localPlayer, gameplay, emotes, sound, renderer, menu);
     }
 }
