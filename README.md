@@ -74,7 +74,7 @@ Si une partie n'apparaît pas, entrez l'adresse IP de l'hôte en bas de la page 
 2. Ouvrez le lien dans **Chrome** ou **Edge**, sur le même réseau que l'hôte.
 3. Si le navigateur demande l'accès au réseau local, acceptez.
 
-La version web se trouve sur <https://mathorck.github.io/DeadOps3d/>. Elle permet de rejoindre une partie, mais pas d'en héberger une.
+La version web se trouve sur <https://mathorck.github.io/DeadOps3D/>. Elle permet de rejoindre une partie, mais pas d'en héberger une.
 
 ### Sur un téléphone ou une tablette :
 La version web affiche des commandes tactiles. Tenez l'appareil à l'horizontale.

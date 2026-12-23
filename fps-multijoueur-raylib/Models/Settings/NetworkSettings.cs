@@ -16,7 +16,7 @@ public static class NetworkSettings
     public const int DISCOVERY_PORT = GAME_PORT + 1;
 
     /// <summary>Address of the web version</summary>
-    public const string WEB_URL = "https://mathorck.github.io/DeadOps3d/";
+    public const string WEB_URL = "https://mathorck.github.io/DeadOps3D/";
 
     /// <summary>Maximum length of a server name</summary>
     public const int MAX_SERVER_NAME_LENGTH = 20;
