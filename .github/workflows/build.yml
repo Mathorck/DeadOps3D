@@ -16,12 +16,37 @@ permissions:
 
 env:
   PROJECT: fps-multijoueur-raylib/DeadOpsArcade3D.csproj
+  TESTS: tests/DeadOpsArcade3D.Tests/DeadOpsArcade3D.Tests.csproj
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   # The machines of GitHub also have newer versions, which would be used by default
   USE_NET10: dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature --force
 
 jobs:
+  # The connections: every type of client with every other. UDP does not behave the same on Windows
+  tests:
+    name: Tests on ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-latest }
+          - { name: Windows, os: windows-latest }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: ${{ env.USE_NET10 }}
+      - run: dotnet build ${{ env.TESTS }} -c Release
+
+      # Writes one line per test. Also stops a test that would never end
+      - name: Test
+        run: dotnet test ${{ env.TESTS }} -c Release --no-build --logger "console;verbosity=normal" --blame-hang-timeout 3m
+
   desktop:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -91,6 +116,8 @@ jobs:
         with:
           name: DeadOps3D-linux-x64
 
+      - run: dotnet build ${{ env.TESTS }} -c Release
+
       - name: Play in Chrome, with a host on Linux
         run: |
           sudo apt-get update && sudo apt-get install -y xvfb xdotool openbox imagemagick libgl1-mesa-dri
@@ -101,11 +128,16 @@ jobs:
           press() { for k in "$@"; do xdotool keydown "$k"; sleep 0.1; xdotool keyup "$k"; sleep 0.2; done; }
           press h o s t Return; sleep 2; press Down Return; sleep 4 # nickname, "Héberger" page, start
           cd .github/scripts && npm install --no-save --silent playwright-core && cd -
+          # A PC player watches those of the page, in the same game
+          DEADOPS_WEB_TEST=1 dotnet test ${{ env.TESTS }} -c Release --no-build --logger "console;verbosity=normal" --filter "FullyQualifiedName~WebPageTests" > watcher.log 2>&1 & watcher=$!
           node .github/scripts/web-test.mjs site shots || code=$?
+          wait $watcher || code=$?
+          cat watcher.log
           import -window root shots/host.png
           grep 'GAME:' host.log | tail -20
           test "${code:-0}" = 0
           grep -q '(web)' host.log # the host has seen the browser
+          grep -q 'Passed .*WebPageTests' watcher.log # it was not skipped
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -143,7 +175,7 @@ jobs:
   pages:
     name: GitHub Pages
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: web
+    needs: [web, tests]
     runs-on: ubuntu-latest
     permissions:
       pages: write

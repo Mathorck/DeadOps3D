@@ -34,6 +34,13 @@ La version web est mise à jour à chaque modification de la branche `main`. La 
 
 Pour la compiler soi-même : `dotnet workload install wasm-tools`, puis `dotnet publish web/DeadOpsArcade3D.Web.csproj -c Release`.
 
+## Tests
+Les tests vérifient les connexions entre tous les types de joueurs (PC, PC dont le pare-feu bloque l'UDP, navigateur) : arrivée, mouvements, tirs, scores, départ et perte du réseau. Fermez d'abord le jeu, car ils utilisent les mêmes ports, puis lancez dans le dossier du projet :
+```bash
+dotnet test
+```
+Ils durent moins d'une minute et n'ouvrent pas de fenêtre. GitHub les lance aussi à chaque modification, sous Linux et sous Windows.
+
 ## Comment jouer
 Choisissez un pseudo au démarrage. Il est gardé pour la prochaine fois.
 

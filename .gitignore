@@ -1,6 +1,8 @@
 # Fichiers et dossiers communs aux projets C#
 */bin/
 */obj/
+tests/*/bin/
+tests/*/obj/
 *.user
 *.suo
 *.userosscache

@@ -1,5 +1,6 @@
 // Plays a few seconds of the web version in Chrome, then on a phone imitated by Chrome, with a real game hosted on this machine.
 // Usage: node web-test.mjs <folder of the page> <folder for the screenshots>
+// At the same time, WebPageTests.cs plays in the same game: it checks that these players are there, walk, fire and leave.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -29,6 +30,7 @@ function listen(page) {
 }
 listen(page);
 
+const check = (isRight, problem) => { if (!isRight) errors.push(problem); };
 const wait = seconds => new Promise(done => setTimeout(done, seconds * 1000));
 const shoot = (name, from = page) => from.screenshot({ path: join(shots, `${name}.png`) });
 const message = from => from.evaluate(() => document.getElementById('message').textContent);
@@ -38,7 +40,11 @@ async function open(page) {
     await page.goto('http://localhost:8080/?join=127.0.0.1');
     await page.waitForFunction(() => document.getElementById('message').textContent !== 'Chargement du jeu...', null, { timeout: 120_000 });
     console.log(`Ready after ${((Date.now() - start) / 1000).toFixed(1)} s`);
+    check(await message(page) === '', `the page shows "${await message(page)}"`);
 }
+
+/** True once this is true in the page, false if it never is */
+const becomes = (page, condition) => page.waitForFunction(condition, null, { timeout: 60_000 }).then(() => true, () => false);
 
 await open(page);
 await wait(3);
@@ -48,13 +54,16 @@ await page.keyboard.press('Enter', { delay: 120 });
 await wait(3);
 await shoot('web-2-launcher');
 await page.keyboard.press('Enter', { delay: 120 });
-await wait(12);
+check(await becomes(page, () => document.getElementById('message').textContent === 'Cliquez pour jouer'), 'the game has not started');
+await wait(3); // the first images are slow
 await shoot('web-3-game');
 await page.mouse.click(480, 270, { delay: 120 }); // gives the mouse to the game
-await wait(1);
-await page.keyboard.down('w');
-await wait(2);
-await page.keyboard.up('w');
+check(await becomes(page, () => document.pointerLockElement === document.getElementById('canvas')), 'the game has not received the mouse');
+for (const key of 'wsad') { // there may be a wall on one side
+    await page.keyboard.down(key);
+    await wait(1);
+    await page.keyboard.up(key);
+}
 await shoot('web-4-walk');
 const fps = await page.evaluate(() => new Promise(done => {
     let frames = 0;
@@ -82,22 +91,21 @@ async function playOnPhone() {
     const chrome = await context.newCDPSession(phone);
     // For the end of a touch, the points are the fingers that are lifted
     const touch = (type, ...points) => chrome.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([id, x, y]) => ({ id, x, y })) });
-    const check = (isRight, problem) => { if (!isRight) errors.push(`Phone: ${problem}`); };
 
     await open(phone);
     await wait(3);
     await phone.touchscreen.tap(100, 175); // the field: opens the keyboard
     await phone.keyboard.type('mobile', { delay: 60 });
-    check(await phone.evaluate(() => document.getElementById('keyboard').value) === 'mobile', 'the keyboard does not write');
+    check(await phone.evaluate(() => document.getElementById('keyboard').value) === 'mobile', 'phone: the keyboard does not write');
     await wait(1);
     await shoot('mobile-1-nickname', phone);
     await phone.keyboard.press('Enter');
     await wait(3);
-    check(await phone.evaluate(() => localStorage.getItem('deadops.nickname.txt')) === 'mobile', 'the nickname is not saved');
+    check(await phone.evaluate(() => localStorage.getItem('deadops.nickname.txt')) === 'mobile', 'phone: the nickname is not saved');
     await shoot('mobile-2-launcher', phone);
     await phone.touchscreen.tap(420, 175); // "Rejoindre"
     await wait(12);
-    check(await phone.evaluate(() => document.getElementById('canvas').width) === 1688, 'the canvas has the wrong size');
+    check(await phone.evaluate(() => document.getElementById('canvas').width) === 1688, 'phone: the canvas has the wrong size');
     await shoot('mobile-3-game', phone);
 
     // Walks with one finger, turns the camera with another, and fires with a third one
