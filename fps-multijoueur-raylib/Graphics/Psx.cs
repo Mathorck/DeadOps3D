@@ -16,6 +16,9 @@ public class Psx
     /// <summary>Fog strength (0 = none, 0.06 = light, 0.15 = thick)</summary>
     private const float FOG_DENSITY = 0.075f;
 
+    // Raylib cuts what is closer than 5 cm by default, and therefore the side of the weapon, which is held at 1 cm
+    private const float NEAR = 0.01f, FAR = 1000f;
+
     /// <summary>Ground mist strength (0 = none, 1 = opaque)</summary>
     private const float GROUND_MIST = 0.4f;
 
@@ -210,6 +213,7 @@ void main()
     /// <summary>Call after InitWindow and before loading the models</summary>
     public void Load()
     {
+        Rlgl.SetClipPlanes(NEAR, FAR);
         MapShader = Compile("#define MAP\n");
         ObjectShader = Compile("");
         CharacterShader = Compile("#define BONES\n");
