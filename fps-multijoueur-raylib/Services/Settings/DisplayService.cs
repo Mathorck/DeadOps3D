@@ -23,6 +23,15 @@ public class DisplayService : IDisplayService
     }
 
     /// <inheritdoc />
+    public bool HasWindow => true;
+
+    /// <inheritdoc />
+    public bool IsCloseRequested => WindowShouldClose();
+
+    /// <inheritdoc />
+    public bool IsMouseLost => false;
+
+    /// <inheritdoc />
     public void Open()
     {
         InitWindow(0, 0, "Dead Ops 3D"); // 0 = size of the screen

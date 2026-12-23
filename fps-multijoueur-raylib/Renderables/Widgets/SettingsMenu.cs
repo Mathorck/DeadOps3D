@@ -12,8 +12,6 @@ using static Raylib_cs.Raylib;
 /// </summary>
 public class SettingsMenu : IWidget
 {
-    private static readonly string[] _tabs = { "Affichage", "Graphismes", "Jeu", "Touches" };
-
     private static readonly (int Width, int Height)[] _windowSizes =
     {
         (800, 600), (1024, 768), (1280, 720), (1366, 768), (1600, 900), (1920, 1080), (2560, 1440), (3840, 2160)
@@ -46,6 +44,7 @@ public class SettingsMenu : IWidget
     private readonly ISettingsService _settings;
     private readonly IDisplayService _display;
     private readonly string[] _buttons;
+    private readonly List<(string Name, Action<GameSettings> Draw)> _tabs;
     private Rectangle _panel;
     private int _currentTab;
     private GameAction? _waitingFor;
@@ -64,6 +63,8 @@ public class SettingsMenu : IWidget
         _settings = settings;
         _display = display;
         _buttons = buttons;
+        _tabs = new List<(string Name, Action<GameSettings> Draw)> { ("Graphismes", DrawGraphics), ("Jeu", DrawGame), ("Touches", DrawKeys) };
+        if (display.HasWindow) _tabs.Insert(0, ("Affichage", DrawDisplay));
     }
 
     /// <summary>Number of the button clicked during the last Draw, -1 if none</summary>
@@ -88,10 +89,10 @@ public class SettingsMenu : IWidget
         _panel = new Rectangle(_x, top, _width, height);
         DrawRectangleRec(_panel, _panelColor);
 
-        for (int i = 0; i < _tabs.Length; i++)
+        for (int i = 0; i < _tabs.Count; i++)
         {
-            float tabWidth = _width / _tabs.Length;
-            if (!DrawButton(new Rectangle(_x + i * tabWidth, top, tabWidth, 8 * _unit), _tabs[i], i == _currentTab ? _accent : _widgetColor)) continue;
+            float tabWidth = _width / _tabs.Count;
+            if (!DrawButton(new Rectangle(_x + i * tabWidth, top, tabWidth, 8 * _unit), _tabs[i].Name, i == _currentTab ? _accent : _widgetColor)) continue;
             _currentTab = i;
             _waitingFor = null;
         }
@@ -99,14 +100,7 @@ public class SettingsMenu : IWidget
         _y = top + 11 * _unit;
         _x += 3 * _unit;
         _width -= 6 * _unit;
-        GameSettings settings = _settings.Current;
-        switch (_currentTab)
-        {
-            case 0: DrawDisplay(settings); break;
-            case 1: DrawGraphics(settings); break;
-            case 2: DrawGame(settings); break;
-            default: DrawKeys(settings); break;
-        }
+        _tabs[_currentTab].Draw(_settings.Current);
 
         ClickedButton = -1;
         float buttonWidth = (_width - _buttons.Length * 2 * _unit) / (_buttons.Length + 1);

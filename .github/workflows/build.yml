@@ -18,6 +18,8 @@ env:
   PROJECT: fps-multijoueur-raylib/DeadOpsArcade3D.csproj
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
+  # The machines of GitHub also have newer versions, which would be used by default
+  USE_NET10: dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature --force
 
 jobs:
   desktop:
@@ -39,6 +41,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - run: ${{ env.USE_NET10 }}
 
       # Self-contained: players do not need to install .NET
       - name: Build
@@ -65,3 +68,67 @@ jobs:
           name: ${{ matrix.file }}
           path: out/${{ matrix.file }}.*
           compression-level: 0
+
+  web:
+    name: Web
+    needs: desktop # the test needs a host
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: ${{ env.USE_NET10 }}
+      - run: dotnet workload install wasm-tools
+
+      - name: Build
+        run: |
+          dotnet publish web/DeadOpsArcade3D.Web.csproj -c Release
+          mv web/bin/Release/net10.0/browser-wasm/AppBundle site
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: DeadOps3D-linux-x64
+
+      - name: Play in Chrome, with a host on Linux
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb xdotool openbox imagemagick libgl1-mesa-dri
+          tar xzf DeadOps3D-linux-x64.tar.gz && mkdir shots
+          export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1
+          Xvfb :99 -screen 0 1280x720x24 & sleep 2; openbox & sleep 1
+          DeadOps3D-linux-x64/DeadOpsArcade3D > host.log 2>&1 & sleep 8
+          press() { for k in "$@"; do xdotool keydown "$k"; sleep 0.1; xdotool keyup "$k"; sleep 0.2; done; }
+          press h o s t Return; sleep 2; press Down Return; sleep 4 # nickname, "Héberger" page, start
+          cd .github/scripts && npm install --no-save --silent playwright-core && cd -
+          node .github/scripts/web-test.mjs site shots || code=$?
+          import -window root shots/host.png
+          grep -v '^INFO\|^WARNING' host.log | tail -20
+          test "${code:-0}" = 0
+          grep -q '(web)' host.log # the host has seen the browser
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-screenshots
+          path: shots
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  # The site is only updated by the main branch
+  pages:
+    name: GitHub Pages
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: web
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

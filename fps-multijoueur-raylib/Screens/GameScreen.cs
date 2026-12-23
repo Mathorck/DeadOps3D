@@ -18,6 +18,8 @@ using static Raylib_cs.Raylib;
 /// </summary>
 public class GameScreen : IScreen
 {
+    private const int LOADING_FRAMES = 2;
+
     private readonly IDisplayService _display;
     private readonly ISettingsService _settings;
     private readonly IClientService _client;
@@ -28,6 +30,8 @@ public class GameScreen : IScreen
     private readonly GameRenderer _renderer;
     private readonly PauseMenuRenderable _menu;
     private PlayerInput _input;
+    private float _accumulator;
+    private int _loadingFrames;
 
     /// <summary>Creates a game. The player must already be connected to a server</summary>
     public GameScreen(IDisplayService display, ISettingsService settings, IClientService client, IMapService map, ILocalPlayerService localPlayer,
@@ -45,44 +49,49 @@ public class GameScreen : IScreen
     }
 
     /// <inheritdoc />
-    public NextScreen Show()
+    public NextScreen? RunFrame()
     {
-        FullScreenMessage.Draw("Chargement...", Color.Black, Color.RayWhite);
-        _map.Load(MapFile.ReadWalls());
-        _renderer.Load();
-        _sound.Load();
-        DisableCursor();
-
-        // Goes back to the launcher if the connection to the host is lost
-        NextScreen next = NextScreen.Launcher;
-        float accumulator = 0;
-        while (_client.IsConnected)
+        if (_loadingFrames < LOADING_FRAMES)
         {
-            if (_menu.IsQuitRequested || WindowShouldClose())
-            {
-                next = NextScreen.Quit;
-                break;
-            }
-
-            ReadInput();
-
-            // At most 0.1 s at once, so the game does not race to catch up after a freeze
-            accumulator = Math.Min(accumulator + GetFrameTime(), 0.1f);
-            while (accumulator >= GameplayService.STEP)
-            {
-                _gameplay.Update(_input, _menu.IsOpen);
-                _input.Jump = _input.Fire = _input.Reload = false;
-                accumulator -= GameplayService.STEP;
-            }
-
-            _renderer.Draw(accumulator / GameplayService.STEP);
+            FullScreenMessage.Draw("Chargement...", Color.Black, Color.RayWhite);
+            _loadingFrames++; // the message must be on the screen before the long loading starts
+            if (_loadingFrames == LOADING_FRAMES) Load();
+            return null;
         }
 
+        if (_menu.IsQuitRequested || _display.IsCloseRequested) return NextScreen.Quit;
+        if (!_client.IsConnected) return NextScreen.Launcher; // the connection to the host is lost
+
+        ReadInput();
+
+        // At most 0.1 s at once, so the game does not race to catch up after a freeze
+        _accumulator = Math.Min(_accumulator + GetFrameTime(), 0.1f);
+        while (_accumulator >= GameplayService.STEP)
+        {
+            _gameplay.Update(_input, _menu.IsOpen);
+            _input.Jump = _input.Fire = _input.Reload = false;
+            _accumulator -= GameplayService.STEP;
+        }
+
+        _renderer.Draw(_accumulator / GameplayService.STEP);
+        return null;
+    }
+
+    /// <inheritdoc />
+    public void Unload()
+    {
         _client.Disconnect();
         if (IsCursorHidden()) EnableCursor(); // already visible if the menu was open
         _sound.Unload();
         _renderer.Unload();
-        return next;
+    }
+
+    private void Load()
+    {
+        _map.Load(MapFile.ReadWalls());
+        _renderer.Load();
+        _sound.Load();
+        DisableCursor();
     }
 
     private void ReadInput()

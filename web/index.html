@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Dead Ops 3D</title>
+    <style>
+        html, body { height: 100%; margin: 0; overflow: hidden; background: #000; color: #f5f5f5; font: 16px system-ui, sans-serif; }
+        canvas { display: block; outline: none; }
+        #message { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 2rem; white-space: pre-line; pointer-events: none; }
+        #message.hint { inset: auto 0 18% 0; padding: 0; text-shadow: 0 0 6px #000; }
+        #message[hidden] { display: none; }
+    </style>
+</head>
+<body>
+    <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+    <div id="message">Chargement du jeu...</div>
+    <script type="module" src="./main.js"></script>
+</body>
+</html>

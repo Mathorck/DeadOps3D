@@ -19,61 +19,64 @@ public class NicknameScreen : IScreen
     private readonly IDisplayService _display;
     private readonly TextField _field = new("Pseudo", NicknameService.MAX_LENGTH, Color.Black);
     private readonly Button _play = new("JOUER", Color.Blue, Color.DarkBlue, Color.White);
+    private string _error = "";
 
     /// <summary>Creates the screen</summary>
     public NicknameScreen(INicknameService nickname, IDisplayService display)
     {
         _nickname = nickname;
         _display = display;
+        _nickname.Load();
+        _field.Text = _nickname.Nickname;
     }
 
     /// <inheritdoc />
-    public NextScreen Show()
+    public NextScreen? RunFrame()
     {
-        _nickname.Load();
-        _field.Text = _nickname.Nickname;
-        string error = "";
+        if (_display.IsCloseRequested || IsKeyPressed(KeyboardKey.Escape)) return NextScreen.Quit;
+        _display.Update();
+
+        // Computed every frame, because the size of the window can change
+        int width = GetScreenWidth() / 2, height = GetScreenHeight() / 10, fontSize = GetScreenHeight() / 30;
+        float x = (GetScreenWidth() - width) * 0.5f, y = GetScreenHeight() * 0.42f;
+        _field.Area = new Rectangle(x, y, width, height);
+        _play.Area = new Rectangle(x, y + height + fontSize, width, height);
+
+        _field.CheckCollision(_field.Area.Position + _field.Area.Size / 2); // always active, there is only one field
+        for (int key = GetCharPressed(); key > 0; key = GetCharPressed())
+            if (key is not (',' or ';' or '|')) // separators used in network messages
+                _field.AddChar((char)key);
+        if (IsKeyPressed(KeyboardKey.Backspace) || IsKeyPressedRepeat(KeyboardKey.Backspace))
+            _field.RemoveChar();
+
         bool valid = false;
+        bool hovered = _play.CheckCollision(GetMousePosition());
+        SetMouseCursor(hovered ? MouseCursor.PointingHand : MouseCursor.Default);
 
-        while (!valid)
+        if (IsKeyPressed(KeyboardKey.Enter) || (hovered && IsMouseButtonReleased(MouseButton.Left)))
         {
-            if (WindowShouldClose() || IsKeyPressed(KeyboardKey.Escape)) return NextScreen.Quit;
-            _display.Update();
-
-            // Computed every frame, because the size of the window can change
-            int width = GetScreenWidth() / 2, height = GetScreenHeight() / 10, fontSize = GetScreenHeight() / 30;
-            float x = (GetScreenWidth() - width) * 0.5f, y = GetScreenHeight() * 0.42f;
-            _field.Area = new Rectangle(x, y, width, height);
-            _play.Area = new Rectangle(x, y + height + fontSize, width, height);
-
-            _field.CheckCollision(_field.Area.Position + _field.Area.Size / 2); // always active, there is only one field
-            for (int key = GetCharPressed(); key > 0; key = GetCharPressed())
-                if (key is not (',' or ';' or '|')) // separators used in network messages
-                    _field.AddChar((char)key);
-            if (IsKeyPressed(KeyboardKey.Backspace) || IsKeyPressedRepeat(KeyboardKey.Backspace))
-                _field.RemoveChar();
-
-            bool hovered = _play.CheckCollision(GetMousePosition());
-            SetMouseCursor(hovered ? MouseCursor.PointingHand : MouseCursor.Default);
-
-            if (IsKeyPressed(KeyboardKey.Enter) || (hovered && IsMouseButtonReleased(MouseButton.Left)))
-            {
-                valid = _field.Text.Trim().Length >= MIN_LENGTH;
-                error = valid ? "" : $"Le pseudo doit contenir au moins {MIN_LENGTH} caractères";
-            }
-
-            BeginDrawing();
-            ClearBackground(Color.RayWhite);
-            int titleSize = Math.Min(GetScreenHeight() / 7, GetScreenWidth() / 10);
-            DrawText(TITLE, (GetScreenWidth() - MeasureText(TITLE, titleSize)) / 2, GetScreenHeight() / 7, titleSize, Color.Black);
-            _field.Draw();
-            _field.DrawBorder(1);
-            _play.Draw();
-            DrawText(error, (GetScreenWidth() - MeasureText(error, fontSize)) / 2, (int)(y + 2 * height + 2 * fontSize), fontSize, Color.Red);
-            EndDrawing();
+            valid = _field.Text.Trim().Length >= MIN_LENGTH;
+            _error = valid ? "" : $"Le pseudo doit contenir au moins {MIN_LENGTH} caractères";
         }
 
+        BeginDrawing();
+        ClearBackground(Color.RayWhite);
+        int titleSize = Math.Min(GetScreenHeight() / 7, GetScreenWidth() / 10);
+        DrawText(TITLE, (GetScreenWidth() - MeasureText(TITLE, titleSize)) / 2, GetScreenHeight() / 7, titleSize, Color.Black);
+        _field.Draw();
+        _field.DrawBorder(1);
+        _play.Draw();
+        DrawText(_error, (GetScreenWidth() - MeasureText(_error, fontSize)) / 2, (int)(y + 2 * height + 2 * fontSize), fontSize, Color.Red);
+        EndDrawing();
+
+        if (!valid) return null;
         _nickname.Save(_field.Text.Trim());
         return NextScreen.Launcher;
+    }
+
+    /// <inheritdoc />
+    public void Unload()
+    {
+        SetMouseCursor(MouseCursor.Default);
     }
 }

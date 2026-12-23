@@ -33,6 +33,12 @@ public static class LogHelper
 
     private static void Write(string message, ConsoleColor color)
     {
+        if (OperatingSystem.IsBrowser()) // no colours there
+        {
+            Console.WriteLine("INFO: GAME: " + message);
+            return;
+        }
+
         ConsoleColor old = Console.ForegroundColor;
         Console.ForegroundColor = color;
         Console.WriteLine("INFO: GAME: " + message);

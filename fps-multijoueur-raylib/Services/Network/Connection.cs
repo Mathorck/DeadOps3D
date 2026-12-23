@@ -1,19 +1,8 @@
 namespace DeadOpsArcade3D.Services.Network;
 
-using System.Net.Sockets;
-
 /// <summary>A player connected to the server. State and Fired are protected by a lock on this object</summary>
-internal class Connection
+internal abstract class Connection : IDisposable
 {
-    /// <summary>Creates a connection</summary>
-    public Connection(TcpClient client)
-    {
-        Client = client;
-    }
-
-    /// <summary>Connection to the player</summary>
-    public TcpClient Client { get; }
-
     /// <summary>Message being sent</summary>
     public Task Sending { get; set; } = Task.CompletedTask;
 
@@ -22,4 +11,14 @@ internal class Connection
 
     /// <summary>True if the player fired since the last send</summary>
     public bool Fired { get; set; }
+
+    /// <summary>Waits for the next message</summary>
+    /// <returns>Null once the player has left</returns>
+    public abstract string? Read();
+
+    /// <summary>Sends a message, without the end of the line</summary>
+    public abstract Task Send(string message);
+
+    /// <summary>Closes the connection</summary>
+    public abstract void Dispose();
 }

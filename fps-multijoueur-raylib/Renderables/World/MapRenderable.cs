@@ -2,6 +2,7 @@ namespace DeadOpsArcade3D.Renderables.World;
 
 using System.Numerics;
 using DeadOpsArcade3D.Graphics;
+using DeadOpsArcade3D.Helpers;
 using DeadOpsArcade3D.Interfaces;
 using DeadOpsArcade3D.Interfaces.Services;
 using DeadOpsArcade3D.Models.Entities;
@@ -39,7 +40,7 @@ public unsafe class MapRenderable : IRenderable
 
         // Computing the light is slow: spread the triangles over the CPU cores
         Vertex[]?[] triangles = new Vertex[source.TriangleCount][];
-        Parallel.For(0, source.TriangleCount, t => triangles[t] = Subdivide(source, t));
+        ParallelHelper.For(source.TriangleCount, t => triangles[t] = Subdivide(source, t));
 
         MeshBuilder[,] builders = new MeshBuilder[l, h];
         foreach (Vertex[]? vertices in triangles)
