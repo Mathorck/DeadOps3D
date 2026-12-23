@@ -36,6 +36,7 @@
     <ItemGroup>
         <WasmExtraFilesToDeploy Include="index.html" TargetPath="index.html"/>
         <WasmExtraFilesToDeploy Include="main.js" TargetPath="main.js"/>
+        <WasmExtraFilesToDeploy Include="touch.js" TargetPath="touch.js"/>
         <!-- Only what the game really loads -->
         <WasmFilesToIncludeInFileSystem Include="../fps-multijoueur-raylib/ressources/model3d/ammo/bullet.glb" TargetPath="ressources/model3d/ammo/%(Filename)%(Extension)"/>
         <WasmFilesToIncludeInFileSystem Include="../fps-multijoueur-raylib/ressources/model3d/character/*.glb" Exclude="../fps-multijoueur-raylib/ressources/model3d/character/greenman.glb" TargetPath="ressources/model3d/character/%(Filename)%(Extension)"/>

@@ -62,7 +62,8 @@ public class SettingsMenu : IWidget
         _settings = settings;
         _display = display;
         _buttons = buttons;
-        _tabs = new List<(string Name, Action<GameSettings> Draw)> { ("Graphismes", DrawGraphics), ("Jeu", DrawGame), ("Touches", DrawKeys) };
+        _tabs = new List<(string Name, Action<GameSettings> Draw)> { ("Graphismes", DrawGraphics), ("Jeu", DrawGame) };
+        if (!display.IsTouch) _tabs.Add(("Touches", DrawKeys));
         if (display.HasWindow) _tabs.Insert(0, ("Affichage", DrawDisplay));
     }
 
@@ -211,10 +212,10 @@ public class SettingsMenu : IWidget
 
     private void DrawGame(GameSettings settings)
     {
-        settings.Sensitivity = Slider("Sensibilité de la souris", settings.Sensitivity, 0.5f, 20f, 0.5f, v => $"{v:0.0}");
+        settings.Sensitivity = Slider(_display.IsTouch ? "Sensibilité de la caméra" : "Sensibilité de la souris", settings.Sensitivity, 0.5f, 20f, 0.5f, v => $"{v:0.0}");
 
         bool invert = settings.InvertMouse, fps = settings.ShowFps, position = settings.ShowPosition;
-        if (Toggle("Inverser la souris (haut / bas)", ref invert)) settings.InvertMouse = invert;
+        if (Toggle(_display.IsTouch ? "Inverser la caméra (haut / bas)" : "Inverser la souris (haut / bas)", ref invert)) settings.InvertMouse = invert;
 
         settings.FieldOfView = Slider("Champ de vision", settings.FieldOfView, 50f, 90f, 1f, v => $"{v:0}°");
 

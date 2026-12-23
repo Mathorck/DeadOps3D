@@ -1,5 +1,6 @@
 namespace DeadOpsArcade3D.Screens;
 
+using System.Numerics;
 using DeadOpsArcade3D.Graphics;
 using DeadOpsArcade3D.Interfaces;
 using DeadOpsArcade3D.Interfaces.Services;
@@ -53,7 +54,7 @@ public class NicknameScreen : IScreen
         _field.ReadKeyboard();
 
         bool isValid = false;
-        if (IsKeyPressed(KeyboardKey.Enter) || _continue.IsClicked)
+        if (_field.IsEntered || _continue.IsClicked)
         {
             isValid = _field.Text.Trim().Length >= MIN_LENGTH;
             _error = isValid ? "" : $"Le pseudo doit contenir au moins {MIN_LENGTH} caractères";
@@ -79,5 +80,11 @@ public class NicknameScreen : IScreen
     public void Unload()
     {
         SetMouseCursor(MouseCursor.Default);
+    }
+
+    /// <inheritdoc />
+    public TextField? FindTextField(Vector2 point)
+    {
+        return _field.CheckCollision(point) ? _field : null;
     }
 }

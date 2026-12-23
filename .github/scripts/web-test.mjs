@@ -1,4 +1,4 @@
-// Plays a few seconds of the web version in Chrome, with a real game hosted on this machine.
+// Plays a few seconds of the web version in Chrome, then on a phone imitated by Chrome, with a real game hosted on this machine.
 // Usage: node web-test.mjs <folder of the page> <folder for the screenshots>
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -23,17 +23,24 @@ await new Promise(done => server.listen(8080, done));
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
 const errors = [];
-page.on('console', message => console.log(`[${message.type()}] ${message.text()}`));
-page.on('pageerror', error => errors.push(error.message));
+function listen(page) {
+    page.on('console', message => console.log(`[${message.type()}] ${message.text()}`));
+    page.on('pageerror', error => errors.push(error.message));
+}
+listen(page);
 
 const wait = seconds => new Promise(done => setTimeout(done, seconds * 1000));
-const shoot = name => page.screenshot({ path: join(shots, `${name}.png`) });
-const message = () => page.evaluate(() => document.getElementById('message').textContent);
+const shoot = (name, from = page) => from.screenshot({ path: join(shots, `${name}.png`) });
+const message = from => from.evaluate(() => document.getElementById('message').textContent);
 
-const start = Date.now();
-await page.goto('http://localhost:8080/?join=127.0.0.1');
-await page.waitForFunction(() => document.getElementById('message').textContent !== 'Chargement du jeu...', null, { timeout: 120_000 });
-console.log(`Ready after ${((Date.now() - start) / 1000).toFixed(1)} s`);
+async function open(page) {
+    const start = Date.now();
+    await page.goto('http://localhost:8080/?join=127.0.0.1');
+    await page.waitForFunction(() => document.getElementById('message').textContent !== 'Chargement du jeu...', null, { timeout: 120_000 });
+    console.log(`Ready after ${((Date.now() - start) / 1000).toFixed(1)} s`);
+}
+
+await open(page);
 await wait(3);
 await shoot('web-1-nickname');
 await page.keyboard.type('webby', { delay: 120 });
@@ -57,10 +64,59 @@ const fps = await page.evaluate(() => new Promise(done => {
 }));
 console.log(`${fps.toFixed(0)} images per second, without a graphics card`);
 
-const text = await message();
+let text = await message(page);
+await page.close();
+if (!text.startsWith('Le jeu s')) text = await playOnPhone();
 await browser.close();
 server.close();
 if (errors.length > 0 || text.startsWith('Le jeu s')) {
     console.error('The page has failed:', text, errors);
     process.exit(1);
+}
+
+/** Positions are in CSS pixels, for a screen of 844x390 */
+async function playOnPhone() {
+    const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+    const phone = await context.newPage();
+    listen(phone);
+    const chrome = await context.newCDPSession(phone);
+    // For the end of a touch, the points are the fingers that are lifted
+    const touch = (type, ...points) => chrome.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([id, x, y]) => ({ id, x, y })) });
+    const check = (isRight, problem) => { if (!isRight) errors.push(`Phone: ${problem}`); };
+
+    await open(phone);
+    await wait(3);
+    await phone.touchscreen.tap(100, 175); // the field: opens the keyboard
+    await phone.keyboard.type('mobile', { delay: 60 });
+    check(await phone.evaluate(() => document.getElementById('keyboard').value) === 'mobile', 'the keyboard does not write');
+    await wait(1);
+    await shoot('mobile-1-nickname', phone);
+    await phone.keyboard.press('Enter');
+    await wait(3);
+    check(await phone.evaluate(() => localStorage.getItem('deadops.nickname.txt')) === 'mobile', 'the nickname is not saved');
+    await shoot('mobile-2-launcher', phone);
+    await phone.touchscreen.tap(420, 175); // "Rejoindre"
+    await wait(12);
+    check(await phone.evaluate(() => document.getElementById('canvas').width) === 1688, 'the canvas has the wrong size');
+    await shoot('mobile-3-game', phone);
+
+    // Walks with one finger, turns the camera with another, and fires with a third one
+    await touch('touchStart', [0, 120, 250]);
+    await touch('touchMove', [0, 120, 190]);
+    await touch('touchStart', [0, 120, 190], [1, 500, 120]);
+    for (let x = 500; x <= 560; x += 10) {
+        await touch('touchMove', [0, 120, 190], [1, x, 120]);
+        await wait(0.1);
+    }
+    await touch('touchStart', [0, 120, 190], [1, 560, 120], [2, 770, 260]);
+    await wait(1);
+    await shoot('mobile-4-walk', phone);
+    await touch('touchEnd', [1, 560, 120]);
+    await touch('touchEnd', [2, 770, 260]);
+    await touch('touchEnd', [0, 120, 190]);
+    await wait(1);
+
+    const text = await message(phone);
+    await context.close();
+    return text;
 }

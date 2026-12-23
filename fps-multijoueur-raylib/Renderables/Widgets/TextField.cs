@@ -13,6 +13,7 @@ public class TextField : IWidget
     private readonly int _maxLength;
     private readonly Color _color;
     private readonly Func<char, bool> _isAllowed;
+    private bool _isSubmitted;
 
     /// <summary>Creates an empty field. Set its area before drawing it</summary>
     /// <param name="placeholder">Text shown while the field is empty</param>
@@ -39,6 +40,9 @@ public class TextField : IWidget
     /// <summary>True if the keyboard writes in this field</summary>
     public bool IsActive { get; set; }
 
+    /// <summary>True during the frame in which the player presses Enter in the field, on any keyboard</summary>
+    public bool IsEntered { get; private set; }
+
     /// <inheritdoc />
     public bool CheckCollision(Vector2 mousePosition)
     {
@@ -48,11 +52,26 @@ public class TextField : IWidget
     /// <summary>Reads the keyboard if the field is active. Call once per frame</summary>
     public void ReadKeyboard()
     {
+        IsEntered = IsActive && (_isSubmitted || IsKeyPressed(KeyboardKey.Enter));
+        _isSubmitted = false;
         if (!IsActive) return;
         for (int key = GetCharPressed(); key > 0; key = GetCharPressed())
             if (Text.Length < _maxLength && _isAllowed((char)key))
                 Text += (char)key;
         if (Text.Length > 0 && (IsKeyPressed(KeyboardKey.Backspace) || IsKeyPressedRepeat(KeyboardKey.Backspace))) Text = Text[..^1];
+    }
+
+    /// <summary>Replaces the text by the one of the keyboard of a phone. What cannot be typed in this field is removed</summary>
+    public void SetText(string text)
+    {
+        IEnumerable<char> allowed = text.Where(character => _isAllowed(character) && !char.IsSurrogate(character));
+        Text = new string(allowed.Take(_maxLength).ToArray());
+    }
+
+    /// <summary>Enter was pressed on the keyboard of a phone</summary>
+    public void Submit()
+    {
+        _isSubmitted = true;
     }
 
     /// <inheritdoc />

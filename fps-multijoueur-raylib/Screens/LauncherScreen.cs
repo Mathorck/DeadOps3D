@@ -130,6 +130,12 @@ public class LauncherScreen : IScreen
         SetMouseCursor(MouseCursor.Default);
     }
 
+    /// <inheritdoc />
+    public TextField? FindTextField(Vector2 point)
+    {
+        return _connection == null && _currentPage == LauncherPage.Play && _address.CheckCollision(point) ? _address : null;
+    }
+
     private void ReadMenu()
     {
         _menu.Current = Array.IndexOf(_pages, _currentPage);
@@ -176,8 +182,8 @@ public class LauncherScreen : IScreen
         UiText.DrawCentered(text, panel, UiText.Fit(text, HEADING_SIZE * unit, panel.Width - 6 * unit), UiColors.Text);
         if (!_connection!.IsCompleted) return;
 
-        if (_connection.Result) _result = NextScreen.Game;
-        else _error = $"Connexion impossible à {_connectionHost}";
+        if (_connection.IsCompletedSuccessfully && _connection.Result) _result = NextScreen.Game;
+        else _error = _display.IsNetworkBlocked ? "L'iPhone et l'iPad bloquent la connexion au PC" : $"Connexion impossible à {_connectionHost}";
         _connection = null;
     }
 
@@ -269,7 +275,10 @@ public class LauncherScreen : IScreen
         UiText.Draw("Entrez l'adresse du PC hôte.", content.X, content.Y, TEXT_SIZE * unit, UiColors.Text);
         _address.IsActive = true; // always, there is only one field
         bool isClickable = DrawAddress(new Rectangle(content.X, content.Y + 6 * unit, content.Width, 8 * unit));
-        DrawLines(content.X, content.Y + 19 * unit, content.Width, "Acceptez l'accès au réseau local si le", "navigateur le demande : la partie est", "sur un PC du même réseau.");
+        string[] help = _display.IsNetworkBlocked
+            ? new[] { "Aucun navigateur de l'iPhone ou de l'iPad", "ne peut rejoindre une partie. Jouez sur un", "PC, ou sur un téléphone Android." }
+            : new[] { "Acceptez l'accès au réseau local si le", "navigateur le demande : la partie est", "sur un PC du même réseau." };
+        DrawLines(content.X, content.Y + 19 * unit, content.Width, help);
         return isClickable;
     }
 
@@ -286,7 +295,7 @@ public class LauncherScreen : IScreen
 
         string address = _address.Text;
         if (_join.IsClicked && address.Length == 0) _error = "Entrez une adresse, comme 192.168.1.20";
-        else if (address.Length > 0 && (_join.IsClicked || (_address.IsActive && IsKeyPressed(KeyboardKey.Enter)))) Join(address);
+        else if (address.Length > 0 && (_join.IsClicked || _address.IsEntered)) Join(address);
         return _join.CheckCollision(GetMousePosition());
     }
 
