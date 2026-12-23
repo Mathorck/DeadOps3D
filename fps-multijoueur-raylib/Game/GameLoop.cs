@@ -1,4 +1,6 @@
+using System.Numerics;
 using DeadOpsArcade3D.Game.GameElement;
+using DeadOpsArcade3D.Options;
 using static Raylib_cs.Raylib;
 
 namespace DeadOpsArcade3D.Game;
@@ -12,10 +14,6 @@ public static class GameLoop
     /// <summary>True when the window should close </summary>
     public static bool shouldClose;
 
-    // will probably move to the settings
-    public static float sensitivity = 0.05f;
-    public const float MIN_SENSITIVITY = 0.1f, MAX_SENSITIVITY = 10;
-
     private static PlayerInput input = new();
 
     /// <summary>
@@ -23,7 +21,6 @@ public static class GameLoop
     /// </summary>
     public static void Run()
     {
-        SetExitKey(KeyboardKey.Null); // ESC opens the settings
         Program.DrawMessage("Chargement...", Color.Black, Color.RayWhite);
 
         Image mapImage = LoadImage("./ressources/textures/Map.png");
@@ -53,7 +50,6 @@ public static class GameLoop
         }
 
         GameRenderer.Unload();
-        File.WriteAllText("sensi.txt", sensitivity + Environment.NewLine);
     }
 
     /// <summary>A white pixel is a wall</summary>
@@ -68,17 +64,12 @@ public static class GameLoop
 
     private static void ReadInput()
     {
-        if (IsKeyPressed(KeyboardKey.F11))
-            ToggleFullscreen();
+        Display.Update();
+        Dictionary<GameAction, KeyBinding> keys = GameSettings.Current.Keys;
+        Gui.IsTabOpen = IsKeyDown(keys[GameAction.PlayerList].Key);
 
-        Gui.IsTabOpen = IsKeyDown(KeyboardKey.Tab);
-
-        if (IsKeyPressed(KeyboardKey.Escape))
-        {
-            Gui.IsSettingsOpen = !Gui.IsSettingsOpen;
-            if (Gui.IsSettingsOpen) EnableCursor();
-            else DisableCursor();
-        }
+        if (IsKeyPressed(KeyboardKey.Escape) && !SettingsMenu.IsWaitingForKey)
+            OpenSettings(!Gui.IsSettingsOpen);
 
         if (Gui.IsSettingsOpen)
         {
@@ -86,19 +77,33 @@ public static class GameLoop
             return;
         }
 
-        GameLogic.Look(GetMouseDelta().X * sensitivity, GetMouseDelta().Y * sensitivity);
+        float sensitivity = GameSettings.Current.Sensitivity * 0.01f;
+        Vector2 mouse = GetMouseDelta() * sensitivity;
+        GameLogic.Look(mouse.X, GameSettings.Current.InvertMouse ? -mouse.Y : mouse.Y);
 
-        input.Forward = IsKeyDown(KeyboardKey.W);
-        input.Backward = IsKeyDown(KeyboardKey.S);
-        input.Left = IsKeyDown(KeyboardKey.A);
-        input.Right = IsKeyDown(KeyboardKey.D);
-        input.Sprint = IsKeyDown(KeyboardKey.LeftShift);
+        input.Forward = IsKeyDown(keys[GameAction.Forward].Key);
+        input.Backward = IsKeyDown(keys[GameAction.Backward].Key);
+        input.Left = IsKeyDown(keys[GameAction.Left].Key);
+        input.Right = IsKeyDown(keys[GameAction.Right].Key);
+        input.Sprint = IsKeyDown(keys[GameAction.Sprint].Key);
 
         // A press is kept until the next logic step, otherwise it could be lost
-        input.Jump |= IsKeyPressed(KeyboardKey.Space);
+        input.Jump |= IsKeyPressed(keys[GameAction.Jump].Key);
         input.Fire |= IsMouseButtonPressed(MouseButton.Left);
-        input.Reload |= IsKeyPressed(KeyboardKey.R);
+        input.Reload |= IsKeyPressed(keys[GameAction.Reload].Key);
         input.Emote = IsKeyDown(KeyboardKey.LeftControl) ? ReadEmote() : -1;
+    }
+
+    public static void OpenSettings(bool open)
+    {
+        Gui.IsSettingsOpen = open;
+        if (open)
+        {
+            EnableCursor();
+            return;
+        }
+        SettingsMenu.Close();
+        DisableCursor();
     }
 
     private static int ReadEmote()

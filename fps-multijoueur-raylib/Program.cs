@@ -1,5 +1,6 @@
 using DeadOpsArcade3D.Game;
 using DeadOpsArcade3D.Launcher;
+using DeadOpsArcade3D.Options;
 using static Raylib_cs.Raylib;
 
 namespace DeadOpsArcade3D;
@@ -13,23 +14,15 @@ internal class Program
 
     private static void Main()
     {
-        OpenWindow();
+        GameSettings.Load();
+        Display.Open();
+        SetExitKey(KeyboardKey.Null); // each screen decides what Escape does
         LauncherResult result = NicknameScreen.Show() ? Launcher.Launcher.Show() : LauncherResult.Quit;
         if (result == LauncherResult.Play) GameLoop.Run();
-        CloseAudioDevice();
-        CloseWindow();
+        Display.Close();
 
         if (result == LauncherResult.ServerOnly)
             Thread.Sleep(Timeout.Infinite); // the server runs in its own threads
-    }
-
-    private static void OpenWindow()
-    {
-        SetConfigFlags(ConfigFlags.VSyncHint);
-        InitWindow(0, 0, "Dead Ops 3D"); // 0 = size of the screen
-        ToggleFullscreen();
-        SetTargetFPS(Math.Max(60, GetMonitorRefreshRate(GetCurrentMonitor())));
-        InitAudioDevice();
     }
 
     /// <summary>Shows a single message in the middle of the window, for one frame</summary>

@@ -90,24 +90,24 @@ public class InputButton
         if (!isSecret)
         {
             DrawButton();
-            DrawText(inputText, (int)(rectangle.X + Launcher.FONT_SIZE),
-                (int)(rectangle.Y + rectangle.Height / 2 - Launcher.FONT_SIZE / 2), Launcher.FONT_SIZE,
+            DrawText(inputText, (int)(rectangle.X + Launcher.FontSize),
+                (int)(rectangle.Y + rectangle.Height / 2 - Launcher.FontSize / 2), Launcher.FontSize,
                 isActive ? fontColorActive : fontColor);
         }
         else
         {
             DrawButton();
             string? maskedInput = new('*', inputText.Length);
-            DrawText(maskedInput, (int)(rectangle.X + Launcher.FONT_SIZE),
-                (int)(rectangle.Y + rectangle.Height / 2 - Launcher.FONT_SIZE / 2), Launcher.FONT_SIZE,
+            DrawText(maskedInput, (int)(rectangle.X + Launcher.FontSize),
+                (int)(rectangle.Y + rectangle.Height / 2 - Launcher.FontSize / 2), Launcher.FontSize,
                 isActive ? fontColorActive : fontColor);
         }
 
         // Show the character limit
         DrawText($"{inputText.Length}/{maxInputChar}",
-            (int)(rectangle.X + rectangle.Width + Launcher.FONT_SIZE),
-            (int)(rectangle.Y + rectangle.Height / 2 - Launcher.FONT_SIZE / 2),
-            Launcher.FONT_SIZE,
+            (int)(rectangle.X + rectangle.Width + Launcher.FontSize),
+            (int)(rectangle.Y + rectangle.Height / 2 - Launcher.FontSize / 2),
+            Launcher.FontSize,
             Color.DarkGray
         );
     }
@@ -131,7 +131,7 @@ public class InputButton
         Color textColor = isActive ? fontColorActive : fontColor;
 
         DrawRectangleRec(rectangle, backgroundColor);
-        DrawText(text, (int)(rectangle.X - MeasureText(text, Launcher.FONT_SIZE) - Launcher.FONT_SIZE),
-            (int)(rectangle.Y + rectangle.Height / 2 - Launcher.FONT_SIZE / 2), Launcher.FONT_SIZE, textColor);
+        DrawText(text, (int)(rectangle.X - MeasureText(text, Launcher.FontSize) - Launcher.FontSize),
+            (int)(rectangle.Y + rectangle.Height / 2 - Launcher.FontSize / 2), Launcher.FontSize, textColor);
     }
 }

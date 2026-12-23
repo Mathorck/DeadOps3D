@@ -1,5 +1,6 @@
 using System.Numerics;
 using DeadOpsArcade3D.Game.GameElement;
+using DeadOpsArcade3D.Options;
 using static Raylib_cs.Raylib;
 
 namespace DeadOpsArcade3D.Game;
@@ -65,7 +66,7 @@ public static class GameRenderer
     public static void Draw(float alpha)
     {
         Vector3 eye = Vector3.Lerp(GameLogic.PreviousPosition, GameLogic.Position, alpha);
-        camera = new Camera3D(eye, eye + GameLogic.Direction, Vector3.UnitY, 60f, CameraProjection.Perspective);
+        camera = new Camera3D(eye, eye + GameLogic.Direction, Vector3.UnitY, GameSettings.Current.FieldOfView, CameraProjection.Perspective);
         MapRenderer.FindVisible(camera, GetScreenWidth() / (float)Math.Max(1, GetScreenHeight()));
 
         BeginDrawing();

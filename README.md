@@ -39,6 +39,11 @@ Choisissez un pseudo au démarrage. Il est gardé pour la prochaine fois.
 
 Si une partie n'apparaît pas, entrez l'adresse IP de l'hôte dans **Direct Connect** puis appuyez sur Entrée.
 
+### Paramètres
+Les paramètres s'ouvrent depuis le menu principal, ou avec **Échap** pendant la partie : fenêtre, limite d'images par seconde, résolution 3D, souris, volume et touches. Ils sont gardés dans `settings.json` ; supprimez ce fichier pour revenir aux valeurs de départ. **F11** passe du plein écran à une fenêtre.
+
+Si le jeu est lent, baissez d'abord la **résolution 3D**.
+
 ## Images
 Les images seront ajoutées prochainement pour illustrer l'interface utilisateur et le gameplay.
 

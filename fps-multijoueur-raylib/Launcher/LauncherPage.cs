@@ -3,7 +3,8 @@ namespace DeadOpsArcade3D.Launcher;
 public enum LauncherPage
 {
     Host,
-    Play
+    Play,
+    Settings
 }
 
 /// <summary>What the player chose in the launcher</summary>

@@ -18,10 +18,10 @@ public class ServerObject
     {
         this.server = server;
         rec = new Rectangle(
-            GetScreenWidth() / 2 - Launcher.btnServerWidth / 2,
-            Launcher.TopMenuHeight + (i + 1) * (Launcher.btnServerHeight + Launcher.spaceBetweenServer),
-            Launcher.btnServerWidth,
-            Launcher.btnServerHeight
+            GetScreenWidth() / 2 - Launcher.ServerWidth / 2,
+            Launcher.TopMenuHeight + (i + 1) * (Launcher.ServerHeight + Launcher.SpaceBetweenServers),
+            Launcher.ServerWidth,
+            Launcher.ServerHeight
         );
     }
 
@@ -37,7 +37,7 @@ public class ServerObject
     {
         DrawRectangleRec(rec, CheckCollision(GetMousePosition()) ? Color.Gray : Color.DarkGray);
 
-        int fontSize = Launcher.FONT_SIZE * 3 / 4, y = (int)(rec.Y + rec.Height / 2) - fontSize / 2;
+        int fontSize = Launcher.FontSize * 3 / 4, y = (int)(rec.Y + rec.Height / 2) - fontSize / 2;
         string players = server.PlayerCount == 1 ? "1 joueur" : $"{server.PlayerCount} joueurs";
         DrawText(server.Name, (int)rec.X + fontSize, y, fontSize, Color.White);
         DrawText(server.Ip, (int)(rec.X + rec.Width * 0.52f), y, fontSize, Color.LightGray);

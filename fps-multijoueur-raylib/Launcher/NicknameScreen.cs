@@ -1,5 +1,6 @@
 using DeadOpsArcade3D.Game.GameElement;
 using DeadOpsArcade3D.Launcher.LauncherElement;
+using DeadOpsArcade3D.Options;
 using static Raylib_cs.Raylib;
 
 namespace DeadOpsArcade3D.Launcher;
@@ -16,20 +17,23 @@ public static class NicknameScreen
     /// <returns>False if the player closed the window</returns>
     public static bool Show()
     {
-        int width = GetScreenWidth() / 2, height = GetScreenHeight() / 10, fontSize = GetScreenHeight() / 30;
-        float x = (GetScreenWidth() - width) * 0.5f, y = GetScreenHeight() * 0.42f;
-
-        InputButton field = new(new Rectangle(x, y, width, height), "Pseudo", MAX, Color.LightGray,
+        InputButton field = new(new Rectangle(), "Pseudo", MAX, Color.LightGray,
             Color.Black, Color.Black, Color.LightGray, Color.Black, Color.Black, false);
         field.inputText = Load();
-        Button play = new(new Rectangle(x, y + height + fontSize, width, height), "JOUER", Color.Blue, Color.White, Color.DarkBlue, Color.White);
+        Button play = new(new Rectangle(), "JOUER", Color.Blue, Color.White, Color.DarkBlue, Color.White);
         string error = "";
         bool valid = false;
 
         while (!valid)
         {
-            if (WindowShouldClose()) return false;
-            if (IsKeyPressed(KeyboardKey.F11)) ToggleFullscreen();
+            if (WindowShouldClose() || IsKeyPressed(KeyboardKey.Escape)) return false;
+            Display.Update();
+
+            // Computed every frame, because the size of the window can change
+            int width = GetScreenWidth() / 2, height = GetScreenHeight() / 10, fontSize = GetScreenHeight() / 30;
+            float x = (GetScreenWidth() - width) * 0.5f, y = GetScreenHeight() * 0.42f;
+            field.rectangle = new Rectangle(x, y, width, height);
+            play.rectangle = new Rectangle(x, y + height + fontSize, width, height);
 
             field.CheckCollision(field.rectangle.Position + field.rectangle.Size / 2); // always active, there is only one field
             for (int key = GetCharPressed(); key > 0; key = GetCharPressed())
@@ -49,7 +53,7 @@ public static class NicknameScreen
 
             BeginDrawing();
             ClearBackground(Color.RayWhite);
-            int titleSize = GetScreenHeight() / 7;
+            int titleSize = Math.Min(GetScreenHeight() / 7, GetScreenWidth() / 10);
             DrawText(TITLE, (GetScreenWidth() - MeasureText(TITLE, titleSize)) / 2, GetScreenHeight() / 7, titleSize, Color.Black);
             field.Draw();
             field.DrawBorder(1);

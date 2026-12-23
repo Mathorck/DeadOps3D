@@ -72,3 +72,6 @@ Desktop.ini
 
 # Player nickname
 nickname.txt
+
+# Player settings
+settings.json

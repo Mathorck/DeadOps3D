@@ -72,14 +72,14 @@ public class Button
         if (!isActive)
         {
             DrawRectangleRec(rectangle, btnColor);
-            DrawText(text, (int)(rectangle.X + rectangle.Width / 2 - MeasureText(text, Launcher.FONT_SIZE) / 2),
-                (int)(rectangle.Y + rectangle.Height / 2 - Launcher.FONT_SIZE / 2), Launcher.FONT_SIZE, fontColor);
+            DrawText(text, (int)(rectangle.X + rectangle.Width / 2 - MeasureText(text, Launcher.FontSize) / 2),
+                (int)(rectangle.Y + rectangle.Height / 2 - Launcher.FontSize / 2), Launcher.FontSize, fontColor);
         }
         else
         {
             DrawRectangleRec(rectangle, btnColorActive);
-            DrawText(text, (int)(rectangle.X + rectangle.Width / 2 - MeasureText(text, Launcher.FONT_SIZE) / 2),
-                (int)(rectangle.Y + rectangle.Height / 2 - Launcher.FONT_SIZE / 2), Launcher.FONT_SIZE,
+            DrawText(text, (int)(rectangle.X + rectangle.Width / 2 - MeasureText(text, Launcher.FontSize) / 2),
+                (int)(rectangle.Y + rectangle.Height / 2 - Launcher.FontSize / 2), Launcher.FontSize,
                 fontColorActive);
         }
     }

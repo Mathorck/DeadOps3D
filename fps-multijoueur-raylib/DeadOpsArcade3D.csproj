@@ -289,9 +289,6 @@
         <None Update="ressources\model3d\tinker.obj">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
-        <None Update="ressources\sensi.txt">
-          <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </None>
         <None Update="ressources\textures\cubicmap.png">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>

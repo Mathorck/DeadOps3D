@@ -1,4 +1,5 @@
 using System.Numerics;
+using DeadOpsArcade3D.Options;
 using static Raylib_cs.Raylib;
 
 namespace DeadOpsArcade3D.Game;
@@ -10,17 +11,11 @@ public static class Psx
 {
     #region Settings
 
-    /// <summary>Height of the 3D image in pixels (240 = PS1)</summary>
-    public const int HEIGHT = 240;
-
-    /// <summary>Texture warping (0 = none, 1 = PS1)</summary>
-    public static float Warp = 0.6f;
-
     /// <summary>Fog strength (0 = none, 0.06 = light, 0.15 = thick)</summary>
     public static float FogDensity = 0.075f;
 
     /// <summary>Ground mist strength (0 = none, 1 = opaque)</summary>
-    public static float GroundMist = 0.4f;
+    private const float GROUND_MIST = 0.4f;
 
     public static Color FogColor = new(30, 34, 48, 255);
 
@@ -35,7 +30,7 @@ public static class Psx
     // Shader + location of each uniform, looked up only once
     private static (Shader Shader, int[] Loc)[] shaders = Array.Empty<(Shader, int[])>();
     private static Shader screenShader;
-    private static int locResolution;
+    private static int locResolution, locPs1Colors;
     private static RenderTexture2D target;
 
     /// <summary>Strength of the light from the last shot (1 then 0)</summary>
@@ -159,12 +154,14 @@ void main()
 in vec2 fragTexCoord;
 uniform sampler2D texture0;
 uniform vec2 resolution;
+uniform float ps1Colors;
 out vec4 finalColor;
 const float bayer[16] = float[](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
 void main()
 {
     ivec2 p = ivec2(fragTexCoord * resolution);
     vec3 c = texelFetch(texture0, p, 0).rgb;
+    if (ps1Colors < 0.5) { finalColor = vec4(c, 1.0); return; }
     float threshold = (bayer[(p.y & 3) * 4 + (p.x & 3)] + 0.5) / 16.0;
     finalColor = vec4(floor(clamp(c, 0.0, 1.0) * 31.0 + threshold) / 31.0, 1.0); // 5 bits per colour
 }";
@@ -185,6 +182,7 @@ void main()
 
         screenShader = LoadShaderFromMemory(null!, SCREEN);
         locResolution = GetShaderLocation(screenShader, "resolution");
+        locPs1Colors = GetShaderLocation(screenShader, "ps1Colors");
     }
 
     private static Shader Compile(string options)
@@ -211,11 +209,15 @@ void main()
     /// <summary>Starts the 3D image, call before BeginMode3D</summary>
     public static void Begin(Camera3D camera)
     {
-        int l = Math.Max(1, HEIGHT * GetScreenWidth() / Math.Max(1, GetScreenHeight()));
-        if (target.Texture.Width != l)
+        GameSettings settings = GameSettings.Current;
+        int screenHeight = Math.Max(1, GetScreenHeight());
+        // No need to draw more pixels than the screen can show
+        int height = settings.RenderHeight == GameSettings.SCREEN ? screenHeight : Math.Min(settings.RenderHeight, screenHeight);
+        int width = Math.Max(1, height * GetScreenWidth() / screenHeight);
+        if (target.Texture.Width != width || target.Texture.Height != height)
         {
             if (target.Id != 0) UnloadRenderTexture(target);
-            target = LoadRenderTexture(l, HEIGHT);
+            target = LoadRenderTexture(width, height);
         }
 
         MuzzleLight *= MathF.Exp(-GetFrameTime() * 16f);
@@ -228,10 +230,10 @@ void main()
             SetShaderValue(shader, loc[1], fogColor, ShaderUniformDataType.Vec3);
             SetShaderValue(shader, loc[2], time, ShaderUniformDataType.Float);
             SetShaderValue(shader, loc[3], FogDensity, ShaderUniformDataType.Float);
-            SetShaderValue(shader, loc[4], GroundMist, ShaderUniformDataType.Float);
-            SetShaderValue(shader, loc[5], Warp, ShaderUniformDataType.Float);
+            SetShaderValue(shader, loc[4], settings.GroundMist ? GROUND_MIST : 0f, ShaderUniformDataType.Float);
+            SetShaderValue(shader, loc[5], settings.Warp, ShaderUniformDataType.Float);
             SetShaderValue(shader, loc[6], MuzzleLight, ShaderUniformDataType.Float);
-            SetShaderValue(shader, loc[7], new Vector2(l, HEIGHT) / 2f, ShaderUniformDataType.Vec2);
+            SetShaderValue(shader, loc[7], new Vector2(width, height) / 2f, ShaderUniformDataType.Vec2);
             SetShaderValue(shader, loc[8], mapArea, ShaderUniformDataType.Vec4);
         }
 
@@ -243,10 +245,11 @@ void main()
     public static void End()
     {
         EndTextureMode();
-        SetShaderValue(screenShader, locResolution, new Vector2(target.Texture.Width, HEIGHT), ShaderUniformDataType.Vec2);
+        SetShaderValue(screenShader, locResolution, new Vector2(target.Texture.Width, target.Texture.Height), ShaderUniformDataType.Vec2);
+        SetShaderValue(screenShader, locPs1Colors, GameSettings.Current.Ps1Colors ? 1f : 0f, ShaderUniformDataType.Float);
         BeginShaderMode(screenShader);
         DrawTexturePro(target.Texture,
-            new Rectangle(0, 0, target.Texture.Width, -HEIGHT), // a RenderTexture is upside down
+            new Rectangle(0, 0, target.Texture.Width, -target.Texture.Height), // a RenderTexture is upside down
             new Rectangle(0, 0, GetScreenWidth(), GetScreenHeight()), Vector2.Zero, 0, Color.White);
         EndShaderMode();
     }

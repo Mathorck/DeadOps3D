@@ -1,7 +1,7 @@
 using System.Numerics;
 using DeadOpsArcade3D.Game.GameElement;
 using static Raylib_cs.Raylib;
-using DeadOpsArcade3D.Launcher.LauncherElement;
+using DeadOpsArcade3D.Options;
 
 namespace DeadOpsArcade3D.Game;
 
@@ -31,9 +31,6 @@ public static class Gui
 
     public static bool IsSettingsOpen = false;
 
-    private static bool isDraggingSensitivity = false;
-
-    private static readonly Rectangle healthBar = new(20, GetScreenHeight() - 80, 180, 60);
 
     #region Sys
     /// <summary>
@@ -47,7 +44,7 @@ public static class Gui
         if (IsTabOpen)
             ShowTab();
         if (IsSettingsOpen)
-            Settings();
+            DrawSettings();
         Debug();
     }
     
@@ -60,6 +57,15 @@ public static class Gui
         UnloadTexture(minimap);
     }
     #endregion
+
+    private static void DrawSettings()
+    {
+        switch (SettingsMenu.Draw("Reprendre", "Quitter"))
+        {
+            case 0: GameLoop.OpenSettings(false); break;
+            case 1: GameLoop.shouldClose = true; break;
+        }
+    }
 
     #region Crosshair
     /// <summary>
@@ -85,8 +91,10 @@ public static class Gui
     private static void Debug()
     {
         Vector3 p = GameLogic.Position;
-        DrawText(positionText.Get(new Vector3(MathF.Round(p.X, 1), MathF.Round(p.Y, 1), MathF.Round(p.Z, 1))), 20, 30, 20, Color.RayWhite);
-        DrawFPS(10, 10);
+        if (GameSettings.Current.ShowPosition)
+            DrawText(positionText.Get(new Vector3(MathF.Round(p.X, 1), MathF.Round(p.Y, 1), MathF.Round(p.Z, 1))), 20, 30, 20, Color.RayWhite);
+        if (GameSettings.Current.ShowFps)
+            DrawFPS(10, 10);
     }
 
     #endregion
@@ -113,6 +121,7 @@ public static class Gui
         int screenWidth = GetScreenWidth();
         int screenHeight = GetScreenHeight();
 
+        Rectangle healthBar = new(20, screenHeight - 80, 180, 60);
         DrawRectangleRounded(healthBar, 0.3f, 2, new Color(100, 100, 100, 100));
         DrawText("Vie", 40, screenHeight - 50, 20, Color.Yellow);
         DrawText(healthText.Get(Player.Health), 90, screenHeight - 70, 50, Color.Yellow);
@@ -122,7 +131,7 @@ public static class Gui
 
         if (Player.Bullet == 0)
         {
-            DrawText("Recharger [R]", screenWidth - 230, screenHeight - 100, 32, Color.Red);
+            DrawText($"Recharger [{GameSettings.Current.Keys[GameAction.Reload].Label}]", screenWidth - 230, screenHeight - 100, 32, Color.Red);
         }
     }
 
@@ -133,7 +142,7 @@ public static class Gui
         float sHeight = GetScreenHeight();
         float sWidth = GetScreenWidth();
 
-        int tabWidth = 400;
+        int tabWidth = (int)(sWidth * 0.3f);
         int tabPaddingR = (int)(sWidth - tabWidth * 2);
         
         DrawRectangle(
@@ -178,80 +187,5 @@ public static class Gui
         hgt += elementHeight;
     }
 
-    #endregion
-
-    #region Params
-    
-    public static void Settings()
-    {
-        const float BUTTON_SPACING = 50f;
-
-        Vector2 BackRecSize = new(GetScreenWidth() * 0.5f, 3 * 100f);
-        Vector2 BackRecPosition = new(GetScreenWidth() * 0.5f - BackRecSize.X * 0.5f, GetScreenHeight() * 0.5f - BackRecSize.Y * 0.5f);
-        Rectangle backRec = new(BackRecPosition, BackRecSize);
-
-        Vector2 SensitivitySize = new(backRec.X - 10, 10f);
-        Vector2 SensitivityPosition = new(BackRecPosition.X + SensitivitySize.X * 0.5f, backRec.Y + backRec.Height / 2 - BUTTON_SPACING / 2);
-        Rectangle sensitivityRec = new(SensitivityPosition, SensitivitySize);
-
-        Vector2 SensitivityFillSize = new((sensitivityRec.Width) * (GameLoop.sensitivity * 10), SensitivitySize.Y);
-        Vector2 SensitivityFillPosition = new(SensitivityPosition.X, SensitivityPosition.Y);
-        Rectangle sensitivityFillRec = new(SensitivityFillPosition, SensitivityFillSize);
-
-        Vector2 btnQuitSize = new(backRec.Width - 3 * BUTTON_SPACING, 50f);
-        Vector2 btnQuitPosition = new(backRec.X + backRec.Width/2 - btnQuitSize.X/2, backRec.Y + backRec.Height/2 + BUTTON_SPACING / 2);
-        Rectangle btnQuit = new(btnQuitPosition, btnQuitSize);
-
-        Button button = new(btnQuit, "Quitter", Color.Red, Color.White, new(209, 14, 0, 255), Color.White);
-
-        int fontSize = 25;
-        float padding = 10;
-
-        //DrawRectangleRec(backRec, new(0, 0, 0, 100));
-
-        if (IsMouseButtonReleased(MouseButton.Left))
-            isDraggingSensitivity = false;
-
-        if (CheckCollisionPointRec(GetMousePosition(), sensitivityRec))
-        {
-            SetMouseCursor(MouseCursor.PointingHand);
-            if (IsMouseButtonDown(MouseButton.Left))
-                isDraggingSensitivity = true;
-        }
-        else
-            SetMouseCursor(MouseCursor.Default);
-
-        if (isDraggingSensitivity)
-        {
-            GameLoop.sensitivity = ((GetMousePosition().X - sensitivityRec.X) / sensitivityRec.Width) / 10;
-        }
-
-        if (GameLoop.sensitivity * 10 < GameLoop.MIN_SENSITIVITY - 0.01f)
-            GameLoop.sensitivity = GameLoop.MIN_SENSITIVITY / 10;
-        else if (GameLoop.sensitivity * 100 > GameLoop.MAX_SENSITIVITY)
-            GameLoop.sensitivity = GameLoop.MAX_SENSITIVITY / 100;
-
-
-        if (button.CheckCollision(GetMousePosition()))
-        {
-            SetMouseCursor(MouseCursor.PointingHand);
-            if(IsMouseButtonDown(MouseButton.Left))
-                GameLoop.shouldClose = true;
-
-        }
-        button.Draw();
-        button.DrawContour(Color.Black, 1);
-
-
-
-        DrawRectangleRounded(backRec, 0.075f, 1, new(0, 0, 0, 100));
-
-        DrawRectangleRounded(sensitivityRec, 1f, 100, Color.Gray);
-        DrawRectangleRounded(sensitivityFillRec, 1f, 100, Color.Black);
-
-        DrawText($"Sensibilité", (int)(sensitivityRec.X - MeasureText("Sensibilité", fontSize) - padding), (int)(sensitivityRec.Y + sensitivityRec.Height*0.5f - fontSize*0.5f), fontSize, Color.White);
-        DrawText($"{Math.Round(GameLoop.sensitivity * 100, 2)}", (int)(sensitivityRec.X + sensitivityRec.Width + MeasureText($"{Math.Round(GameLoop.sensitivity * 100, 2)}", fontSize) + padding), (int)(sensitivityRec.Y + sensitivityRec.Height*0.5f - fontSize*0.5f), fontSize, Color.White);
-    }
-    
     #endregion
 }

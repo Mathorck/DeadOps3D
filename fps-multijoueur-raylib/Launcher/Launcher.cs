@@ -2,39 +2,28 @@ using System.Net.Sockets;
 using DeadOpsArcade3D.Game.GameElement;
 using DeadOpsArcade3D.Launcher.LauncherElement;
 using DeadOpsArcade3D.Multiplayer;
+using DeadOpsArcade3D.Options;
 using static Raylib_cs.Raylib;
 
 namespace DeadOpsArcade3D.Launcher;
 
 public class Launcher
 {
-    #region Buttons
-
-    private static Rectangle recBack = new(0, 0, GetScreenWidth() / 15, GetScreenHeight() / 15);
-
-    #endregion
-
     private static LauncherPage currentPage = LauncherPage.Play;
 
-    public static int FONT_SIZE = GetScreenWidth() / 50, MAX_SERVERS_SHOWN = 10;
+    private const int MAX_SERVERS_SHOWN = 10;
 
-    private static readonly float BTN_HOST_WIDTH = CalculateButtonWidth(TEXT_HOST);
+    // Computed every time, because the size of the window can change
+    public static int FontSize => GetScreenWidth() / 50;
+    public static int TopMenuHeight => FontSize * 2;
+    public static int ServerWidth => GetScreenWidth() / 2;
+    public static int ServerHeight => (int)(FontSize * 1.5);
+    public static int SpaceBetweenServers => GetScreenHeight() / 75;
 
-    private static float BTN_HOST_HEIGHT = (int)(FONT_SIZE * 1.5),
-        BTN_PLAY_WIDTH = CalculateButtonWidth(TEXT_PLAY);
-
-    private static readonly float BTN_PLAY_HEIGHT = FONT_SIZE * 2;
-
-    public static int TopMenuHeight = TopButtons(TEXT_PLAY);
-    public static int btnServerWidth = GetScreenWidth() / 2, btnServerHeight = (int)(FONT_SIZE * 1.5);
-    public static int spaceBetweenServer = GetScreenHeight() / 75;
-
-    /// <summary>
-    ///     Buttons of the user interface
-    /// </summary>
-    private static readonly Rectangle btnPlay = CreateButton(TEXT_PLAY);
-
-    private static readonly Rectangle btnHost = CreateButton(TEXT_HOST, btnPlay.X - BTN_HOST_WIDTH);
+    private static readonly (LauncherPage Page, string Text)[] tabs =
+    {
+        (LauncherPage.Host, "Heberger"), (LauncherPage.Play, "Jouer"), (LauncherPage.Settings, "Paramètres")
+    };
 
     /// <summary>Message shown at the bottom of the pages, for example when a connection failed</summary>
     public static string Error = "";
@@ -56,12 +45,19 @@ public class Launcher
         while (result == null)
         {
             if (WindowShouldClose()) return LauncherResult.Quit;
-            if (IsKeyPressed(KeyboardKey.F11)) ToggleFullscreen();
+            Display.Update();
+            if (IsKeyPressed(KeyboardKey.Escape) && !SettingsMenu.IsWaitingForKey)
+            {
+                if (currentPage != LauncherPage.Settings) return LauncherResult.Quit;
+                CloseSettings();
+            }
 
             if (connection != null)
                 WaitForConnection();
             else if (currentPage == LauncherPage.Host)
                 Host(ref serverName);
+            else if (currentPage == LauncherPage.Settings)
+                Settings();
             else
                 Play(search);
         }
@@ -89,45 +85,44 @@ public class Launcher
     }
 
     /// <summary>
-    ///     Draws the top buttons depending on the active page
+    ///     Draws the buttons at the top, and changes page when one is clicked
     /// </summary>
-    /// <param name="BtnActive">Text of the active button</param>
-    /// <returns>Height of the top menu</returns>
-    private static int TopButtons(string BtnActive)
+    private static void TopButtons()
     {
-        if (BtnActive == TEXT_PLAY)
+        float x = (GetScreenWidth() - tabs.Sum(tab => CalculateButtonWidth(tab.Text))) / 2;
+        MouseCursor cursor = MouseCursor.Default;
+        LauncherPage page = currentPage;
+        foreach ((LauncherPage tabPage, string text) in tabs)
         {
-            DrawButton(btnPlay, Color.Red, TEXT_PLAY);
-            DrawButton(btnHost, Color.Gray, TEXT_HOST);
+            Rectangle button = new(x, 0, CalculateButtonWidth(text), TopMenuHeight);
+            x += button.Width;
+            DrawButton(button, tabPage == currentPage ? Color.Red : Color.Gray, text);
+            if (!CheckCollisionPointRec(GetMousePosition(), button)) continue;
+            cursor = MouseCursor.PointingHand;
+            if (IsMouseButtonPressed(MouseButton.Left)) page = tabPage;
         }
-        else if (BtnActive == TEXT_HOST)
-        {
-            DrawButton(btnPlay, Color.Gray, TEXT_PLAY);
-            DrawButton(btnHost, Color.Red, TEXT_HOST);
-        }
+        SetMouseCursor(cursor);
 
-        if (CheckCollisionPointRec(GetMousePosition(), btnPlay) ||
-            CheckCollisionPointRec(GetMousePosition(), btnHost))
-        {
-            SetMouseCursor(MouseCursor.PointingHand);
-            if (CheckCollisionPointRec(GetMousePosition(), btnPlay) && IsMouseButtonDown(MouseButton.Left))
-            {
-                currentPage = LauncherPage.Play;
-            }
-            else if (CheckCollisionPointRec(GetMousePosition(), btnHost) && IsMouseButtonDown(MouseButton.Left))
-            {
-                currentPage = LauncherPage.Host;
-            }
-        }
-        else
-        {
-            SetMouseCursor(MouseCursor.Default);
-        }
-
-        return (int)BTN_PLAY_HEIGHT;
+        if (currentPage == LauncherPage.Settings && page != LauncherPage.Settings) CloseSettings();
+        currentPage = page;
     }
-    
-    private static InputButton directJoin = new(new (300,GetScreenHeight()-100,600,75), "Direct Connect", 20, Color.LightGray,
+
+    private static void Settings()
+    {
+        BeginDrawing();
+        ClearBackground(Color.RayWhite);
+        TopButtons();
+        if (currentPage == LauncherPage.Settings && SettingsMenu.Draw("Retour") == 0) CloseSettings();
+        EndDrawing();
+    }
+
+    private static void CloseSettings()
+    {
+        SettingsMenu.Close();
+        currentPage = LauncherPage.Play;
+    }
+
+    private static InputButton directJoin = new(new Rectangle(), "Direct Connect", 20, Color.LightGray,
         Color.Black, Color.Black, Color.LightGray, Color.Black, Color.Red, false);
 
     /// <summary>
@@ -137,7 +132,7 @@ public class Launcher
     {
         BeginDrawing();
         ClearBackground(Color.RayWhite);
-        TopButtons(TEXT_PLAY);
+        TopButtons();
 
         MouseCursor mouseCursor = MouseCursor.Default;
 
@@ -158,10 +153,11 @@ public class Launcher
         if (servers.Length == 0)
         {
             string text = "Recherche de parties sur le réseau" + new string('.', (int)(GetTime() * 2) % 4);
-            DrawText(text, (GetScreenWidth() - MeasureText(text, FONT_SIZE)) / 2, GetScreenHeight() / 3, FONT_SIZE, Color.Gray);
+            DrawText(text, (GetScreenWidth() - MeasureText(text, FontSize)) / 2, GetScreenHeight() / 3, FontSize, Color.Gray);
         }
         DrawError();
         DrawHelp();
+        directJoin.rectangle = new Rectangle(GetScreenWidth() * 0.24f, GetScreenHeight() * 0.86f, GetScreenWidth() * 0.47f, GetScreenHeight() * 0.1f);
         directJoin.Draw();
         if (directJoin.CheckCollision(GetMousePosition()))
         {
@@ -184,7 +180,6 @@ public class Launcher
         EndDrawing();
     }
     
-    private static Rectangle serverOnlyRec = new Rectangle(50, GetScreenHeight()-100, 50,50);
     private static bool serverOnly = false;
 
     /// <summary>
@@ -193,7 +188,8 @@ public class Launcher
     /// <param name="serverName">Name typed for the server</param>
     private static void Host(ref string serverName)
     {
-        Rectangle textBox = new(GetScreenWidth() * 0.5f - 500, GetScreenHeight() * 0.5f - 25, 1000, 50);
+        Rectangle textBox = new(GetScreenWidth() * 0.11f, GetScreenHeight() * 0.5f - 25, GetScreenWidth() * 0.78f, 50);
+        Rectangle serverOnlyRec = new(50, GetScreenHeight() - 100, 50, 50);
         int framesCounter = 0;
         int key = GetCharPressed();
 
@@ -209,7 +205,7 @@ public class Launcher
         BeginDrawing();
         ClearBackground(Color.RayWhite);
 
-        TopButtons(TEXT_HOST);
+        TopButtons();
         DrawError();
         DrawHelp();
 
@@ -278,13 +274,13 @@ public class Launcher
     private static void DrawHelp()
     {
         const string HELP = "Échap : quitter   F11 : fenêtre";
-        int size = FONT_SIZE / 2;
+        int size = FontSize / 2;
         DrawText(HELP, GetScreenWidth() - MeasureText(HELP, size) - size, GetScreenHeight() - 2 * size, size, Color.Gray);
     }
 
     private static void DrawError()
     {
-        DrawText(Error, (GetScreenWidth() - MeasureText(Error, FONT_SIZE)) / 2, GetScreenHeight() * 3 / 4, FONT_SIZE, Color.Red);
+        DrawText(Error, (GetScreenWidth() - MeasureText(Error, FontSize)) / 2, GetScreenHeight() * 3 / 4, FontSize, Color.Red);
     }
 
     /// <summary>
@@ -298,9 +294,9 @@ public class Launcher
         DrawRectangleRec(button, color);
         DrawText(
             text,
-            (int)(button.X + button.Width / 2 - MeasureText(text, FONT_SIZE) / 2),
-            (int)(button.Y + button.Height / 2 - FONT_SIZE / 2),
-            FONT_SIZE,
+            (int)(button.X + button.Width / 2 - MeasureText(text, FontSize) / 2),
+            (int)(button.Y + button.Height / 2 - FontSize / 2),
+            FontSize,
             Color.Black
         );
     }
@@ -312,32 +308,10 @@ public class Launcher
     /// <returns>Width of the button</returns>
     private static float CalculateButtonWidth(string text)
     {
-        return MeasureText(text, FONT_SIZE) + 2 * FONT_SIZE;
-    }
-
-    /// <summary>
-    ///     Creates the rectangle of a button
-    /// </summary>
-    /// <param name="text">Text of the button</param>
-    /// <param name="xPosition">Optional X position</param>
-    /// <returns>Rectangle of the button</returns>
-    private static Rectangle CreateButton(string text, float xPosition = -1)
-    {
-        return new Rectangle(
-            xPosition == -1 ? GetScreenWidth() * 0.5f - CalculateButtonWidth(text) * 0.5f : xPosition,
-            0,
-            CalculateButtonWidth(text),
-            BTN_PLAY_HEIGHT
-        );
+        return MeasureText(text, FontSize) + 2 * FontSize;
     }
 
     #region Constants
-
-    /// <summary>
-    ///     Button texts and other constants
-    /// </summary>
-    private const string TEXT_HOST = "Heberger", TEXT_PLAY = "Jouer"; // ↩
-
 
     private const int MAX_INPUT_CHARS_NAME = Discovery.MAX_NAME_LENGTH;
 
