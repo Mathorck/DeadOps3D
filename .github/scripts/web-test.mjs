@@ -5,14 +5,15 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright-core';
 
-const [page_folder, shots] = process.argv.slice(2);
+const [folder, shots] = process.argv.slice(2);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json' };
 
 const server = createServer(async (request, response) => {
-    const path = normalize(new URL(request.url, 'http://localhost').pathname);
+    const asked = normalize(new URL(request.url, 'http://localhost').pathname);
+    const path = asked === '/' ? '/index.html' : asked;
     try {
-        const data = await readFile(join(page_folder, path === '/' ? 'index.html' : path));
-        response.writeHead(200, { 'Content-Type': TYPES[extname(path === '/' ? '.html' : path)] ?? 'application/octet-stream' }).end(data);
+        const data = await readFile(join(folder, path));
+        response.writeHead(200, { 'Content-Type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(data);
     } catch {
         response.writeHead(404).end();
     }
