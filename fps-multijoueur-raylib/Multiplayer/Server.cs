@@ -25,25 +25,20 @@ internal class Server
     private static int clientCounter;
 
     /// <summary>
-    ///     Cela démarre le serveur
+    ///     Cela démarre le serveur, dans ses propres threads
     /// </summary>
     /// <param name="port">le ports</param>
-    /// <param name="principal">True pour rester bloqué ici (serveur sans jeu)</param>
-    public static void StartServer(int port, bool principal)
+    /// <param name="nom">Nom affiché dans la liste des serveurs</param>
+    /// <exception cref="SocketException">Le port est déjà utilisé</exception>
+    public static void StartServer(int port, string nom)
     {
         TcpListener server = new(IPAddress.Any, port);
         server.Start();
         Client.ConsoleSuccess("Serveur démarré sur le port " + port);
 
-        // Le launcher se connecte ici pour savoir si le serveur est en ligne
-        TcpListener ping = new(IPAddress.Any, port + 1);
-        ping.Start();
-
-        new Thread(() => { while (true) ping.AcceptTcpClient().Dispose(); }) { IsBackground = true }.Start();
+        new Thread(() => AcceptClients(server)) { IsBackground = true }.Start();
         new Thread(Diffuser) { IsBackground = true }.Start();
-
-        if (principal) AcceptClients(server);
-        else new Thread(() => AcceptClients(server)) { IsBackground = true }.Start();
+        Decouverte.Annoncer(nom, port, () => joueurs.Count);
     }
 
     private static void AcceptClients(TcpListener server)

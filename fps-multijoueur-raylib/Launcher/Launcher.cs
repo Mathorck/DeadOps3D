@@ -1,8 +1,7 @@
-using System.Net;
 using System.Net.Sockets;
+using DeadOpsArcade3D.Game.GameElement;
 using DeadOpsArcade3D.Launcher.LauncherElement;
 using DeadOpsArcade3D.Multiplayer;
-using MySql.Data.MySqlClient;
 using static Raylib_cs.Raylib;
 
 namespace DeadOpsArcade3D.Launcher;
@@ -14,11 +13,6 @@ public class Launcher
     private static Rectangle recBack = new(0, 0, GetScreenWidth() / 15, GetScreenHeight() / 15);
 
     #endregion
-
-    /// <summary>
-    ///     Chaîne de connexion au serveur MySQL
-    /// </summary>
-    public static string connectionString = $"Server=AA;Database=raylib;Uid=root;Pwd=;";
 
     private static LauncherPage currentPage = LauncherPage.Play;
 
@@ -41,7 +35,9 @@ public class Launcher
     private static readonly Rectangle btnPlay = CreateButton(TEXT_PLAY);
 
     private static readonly Rectangle btnHeberger = CreateButton(TEXT_HEBERGER, btnPlay.X - BTN_HEBERGER_WIDTH);
-    private static List<ServerObject> servers = new();
+
+    /// <summary>Message affiché en bas des pages, par exemple si une connexion a échoué</summary>
+    public static string Erreur = "";
 
     /// <summary>
     ///     Initialise le launcher
@@ -51,15 +47,13 @@ public class Launcher
         InitWindow(GetScreenWidth(), GetScreenHeight(), "Launcher");
         SetTargetFPS(60);
 
-        LoadConnexionString();
-
         bool close = false;
         bool joinServer = false;
         string joinIp = "127.0.0.1";
+        int joinPort = Program.DEFAULT_PORT;
         string ip = "";
-        servers = new List<ServerObject>();
 
-        Task.Run(GetServers);
+        using Decouverte.Recherche recherche = new();
 
         while (!WindowShouldClose() && !close)
         {
@@ -71,7 +65,7 @@ public class Launcher
                     break;
 
                 case LauncherPage.Play:
-                    Play(ref joinIp, ref close, ref joinServer);
+                    Play(recherche, ref joinIp, ref joinPort, ref close, ref joinServer);
                     break;
 
                 default:
@@ -81,9 +75,10 @@ public class Launcher
         }
 
         CloseWindow();
+        recherche.Dispose();
 
         if (joinServer)
-            Client.StartClient(joinIp, Program.DEFAULT_PORT);
+            Client.StartClient(joinIp, joinPort);
     }
 
     /// <summary>
@@ -111,7 +106,6 @@ public class Launcher
             if (CheckCollisionPointRec(GetMousePosition(), btnPlay) && IsMouseButtonDown(MouseButton.Left))
             {
                 currentPage = LauncherPage.Play;
-                Task.Run(GetServers);
             }
             else if (CheckCollisionPointRec(GetMousePosition(), btnHeberger) && IsMouseButtonDown(MouseButton.Left))
             {
@@ -133,29 +127,38 @@ public class Launcher
     ///     Affiche la page "Jouer"
     /// </summary>
     /// <param name="close">Indicateur pour fermer la fenêtre</param>
-    private static void Play(ref string joinIp, ref bool close, ref bool joinServer)
+    private static void Play(Decouverte.Recherche recherche, ref string joinIp, ref int joinPort, ref bool close, ref bool joinServer)
     {
         BeginDrawing();
         TopButtons(TEXT_PLAY);
 
         MouseCursor mouseCursor = MouseCursor.Default;
 
-        for (int i = 0; i < servers.Count - 1; i++)
+        ServeurTrouve[] serveurs = recherche.Serveurs;
+        for (int i = 0; i < Math.Min(serveurs.Length, NB_SERVER_AFFICHER); i++)
         {
-            ServerObject? s = servers[i];
-            s.Draw();
+            ServerObject ligne = new(serveurs[i], i);
+            ligne.Draw();
 
-            if (s.CheckCollision(GetMousePosition()))
+            if (ligne.CheckCollision(GetMousePosition()))
             {
                 mouseCursor = MouseCursor.PointingHand;
-                if (IsMouseButtonDown(MouseButton.Left))
+                if (IsMouseButtonPressed(MouseButton.Left))
                 {
                     close = true;
                     joinServer = true;
-                    joinIp = s.ip;
+                    joinIp = serveurs[i].Ip;
+                    joinPort = serveurs[i].Port;
                 }
             }
         }
+
+        if (serveurs.Length == 0)
+        {
+            string texte = "Recherche de parties sur le réseau" + new string('.', (int)(GetTime() * 2) % 4);
+            DrawText(texte, (GetScreenWidth() - MeasureText(texte, FONT_SIZE)) / 2, GetScreenHeight() / 3, FONT_SIZE, Color.Gray);
+        }
+        DessinerErreur();
         directJoin.Draw();
         if (directJoin.CheckCollision(GetMousePosition()))
         {
@@ -174,7 +177,8 @@ public class Launcher
             {
                 close = true;
                 joinServer = true;
-                joinIp = directJoin.inputText;
+                joinIp = directJoin.inputText.Trim();
+                joinPort = Program.DEFAULT_PORT;
             }
                 
         }
@@ -210,6 +214,7 @@ public class Launcher
         ClearBackground(Color.RayWhite);
 
         TopButtons(TEXT_HEBERGER);
+        DessinerErreur();
 
         DrawText(
             "ENTREZ LE NOM DU SERVEUR",
@@ -257,101 +262,30 @@ public class Launcher
 
         if (IsKeyPressed(KeyboardKey.Enter))
         {
-            close = true;
-            SaveServer(ip);
-            joinServer = !serverOnly;
-            if (serverOnly)
-                CloseWindow();
-            Server.StartServer(Program.DEFAULT_PORT,serverOnly);
-        }
-    }
-
-    /// <summary>
-    ///     Sauvegarde un serveur dans la base de données
-    /// </summary>
-    /// <param name="ip">Adresse IP du serveur</param>
-    private static void SaveServer(string ip)
-    {
-        using (MySqlConnection? conn = new(connectionString))
-        {
-            conn.Open();
-
-            IPHostEntry? host = Dns.GetHostEntry(Dns.GetHostName());
-            string? localIp = "0.0.0.0";
-
-            foreach (IPAddress? ipAddress in host.AddressList)
-            {
-                if (ipAddress.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(ipAddress))
-                {
-                    localIp = ipAddress.ToString();
-                    break;
-                }
-            }
-
-            MySqlCommand? cmd = new($"INSERT INTO serveur (Ip, Nom) VALUES ('{localIp}', '{ip}')", conn);
-            cmd.ExecuteNonQuery();
-            conn.Close();
-        }
-    }
-
-
-    private static bool GettingServers = false;
-
-    /// <summary>
-    ///     Récupère la liste des serveurs depuis la base de données
-    /// </summary>
-    /// <returns>Liste des serveurs</returns>
-    private static Task GetServers()
-    {
-        using (MySqlConnection conn = new(connectionString))
-        {
-            conn.Open();
-            MySqlCommand requete = new("SELECT Id, Ip, Nom, Nombre_Joueur FROM serveur", conn);
-
-            using (MySqlDataReader? reader = requete.ExecuteReader())
-            {
-                int nbPassage = 0;
-
-                while (reader.Read() && nbPassage < NB_SERVER_AFFICHER)
-                {
-                    servers.Add(new ServerObject(reader.GetInt32(0), reader.GetString(1), reader.GetString(2),
-                        reader.GetInt32(3), nbPassage));
-                    nbPassage++;
-                }
-            }
-
-            conn.Close();
-        }
-
-        CleanupServers();
-        return Task.CompletedTask;
-    }
-
-    /// <summary>
-    ///     Valide et nettoie les serveurs inactifs
-    /// </summary>
-    private static void CleanupServers()
-    {
-        for (int i = 0; i < servers.Count; i++)
-        {
+            string nom = string.IsNullOrWhiteSpace(ip) ? $"Partie de {Player.Nom}" : ip;
             try
             {
-                TcpClient? client = new();
-                client.Connect(servers[i].ip, Program.DEFAULT_PORT + 1);
-                client.Close();
+                Server.StartServer(Program.DEFAULT_PORT, nom);
             }
-            catch
+            catch (SocketException)
             {
-                using (MySqlConnection conn = new(connectionString))
-                {
-                    conn.Open();
-                    MySqlCommand cmd = new($"DELETE FROM serveur WHERE id = {servers[i].id};", conn);
-                    cmd.ExecuteNonQuery();
-                    servers.RemoveAt(i);
-                    i--;
-                }
+                Erreur = "Impossible d'héberger : une partie est déjà ouverte sur ce PC";
+                return;
+            }
+
+            close = true;
+            joinServer = !serverOnly;
+            if (serverOnly)
+            {
+                CloseWindow();
+                Thread.Sleep(Timeout.Infinite); // le serveur tourne dans ses propres threads
             }
         }
+    }
+
+    private static void DessinerErreur()
+    {
+        DrawText(Erreur, (GetScreenWidth() - MeasureText(Erreur, FONT_SIZE)) / 2, GetScreenHeight() * 3 / 4, FONT_SIZE, Color.Red);
     }
 
     /// <summary>
@@ -398,14 +332,6 @@ public class Launcher
         );
     }
 
-    public static void LoadConnexionString()
-    {
-        StreamReader sr = new("ressources/connexion.txt");
-        connectionString = $"Server={sr.ReadLine()};Database=raylib;Uid=root;Pwd=;";
-        sr.Close();
-        Client.ConsoleSuccess("Connexion string loaded");
-    }
-
     #region Constantes
 
     /// <summary>
@@ -414,7 +340,7 @@ public class Launcher
     private const string TEXT_HEBERGER = "Heberger", TEXT_PLAY = "Jouer"; // ↩
 
 
-    private const int MAX_INPUT_CHARS_NAME = 20;
+    private const int MAX_INPUT_CHARS_NAME = Decouverte.LONGUEUR_NOM;
 
     #endregion
 }

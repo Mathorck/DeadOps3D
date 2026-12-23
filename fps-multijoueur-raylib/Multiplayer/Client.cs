@@ -40,6 +40,7 @@ internal class Client
         catch (Exception e)
         {
             ConsoleError($"Failed to connect to {host} \n{e}");
+            Launcher.Launcher.Erreur = $"Connexion impossible à {host}";
             Launcher.Launcher.Init();
             return;
         }

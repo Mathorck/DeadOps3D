@@ -69,3 +69,6 @@ Desktop.ini
 .Trash-*
 *.swp
 *.swo
+
+# Pseudo du joueur
+pseudo.txt

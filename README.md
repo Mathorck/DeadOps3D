@@ -4,7 +4,7 @@
 Il s'agit d'un **FPS multijoueur** en mode **tous contre tous** (Deathmatch), développé en **C#** en utilisant la bibliothèque graphique **Raylib**. Ce projet a été conçu et réalisé pour les **portes ouvertes du CPNE-TI 2025**.
 
 ## Prérequis
-- **.NET Framework** (nécessaire pour la compilation du jeu).
+- **SDK .NET 8** (nécessaire pour la compilation du jeu).
 
 ## Comment installer le jeu
 
@@ -21,25 +21,23 @@ Il s'agit d'un **FPS multijoueur** en mode **tous contre tous** (Deathmatch), d�
      dotnet build
      ```
 
-4. **Si vous êtes le premier joueur** :
-   - Téléchargez et décompressez le fichier **Laragon** pour démarrer un serveur **MySQL**.
-   - Ouvrez Laragon et démarrez le serveur MySQL.
-   - **Assurez-vous que le serveur MySQL fonctionne correctement avant de lancer le jeu.**
-
-5. **Pour les autres joueurs** :
-   - Modifiez le fichier `config` et remplacez l'adresse IP par l'**IP locale** du premier joueur (serveur MySQL).
-   - Une fois cela fait, vous pouvez rejoindre la partie du serveur.
+4. **Lancer le jeu** :
+   ```bash
+   dotnet run --project fps-multijoueur-raylib
+   ```
+   Il n'y a rien d'autre à installer ni à configurer.
 
 ## Comment jouer
-### Si vous êtes le premier joueur (création du serveur) :
-1. Créer le serveur donnez lui un nom
+Choisissez un pseudo au démarrage. Il est gardé pour la prochaine fois.
 
-### Si vous voulez rejoindre la partie d'un autre joueur :
-1. Lancez l'application.
-2. Appuyez simplement sur un serveur dans la **liste des serveurs** pour rejoindre la partie.
+### Pour héberger une partie :
+1. Allez dans **Heberger**, donnez un nom au serveur et appuyez sur Entrée.
 
-### Configuration pour les autres joueurs :
-- Ouvrez le fichier `config` et entrez l'**adresse IP locale** du serveur MySQL de l'hôte (premier joueur).
+### Pour rejoindre une partie :
+1. Les parties du réseau local apparaissent toutes seules dans **Jouer**.
+2. Cliquez sur une partie pour la rejoindre.
+
+Si une partie n'apparaît pas, entrez l'adresse IP de l'hôte dans **Direct Connect** puis appuyez sur Entrée.
 
 ## Images
 Les images seront ajoutées prochainement pour illustrer l'interface utilisateur et le gameplay.
@@ -57,10 +55,9 @@ Ce projet a été développé par l'équipe suivante :
 
 ## Remarques importantes
 
-- Ce projet utilise un **serveur MySQL** pour stocker certaines données des joueurs.
-- **Premier joueur** : Téléchargez et décompressez Laragon pour activer le serveur MySQL. Assurez-vous qu'il fonctionne avant de démarrer le jeu.
-- **Autres joueurs** : Modifiez le fichier `config` pour indiquer l'**adresse IP locale** du serveur MySQL (c'est-à-dire du joueur qui héberge le serveur).
-- Si vous avez des soucis de connexion, vérifiez que les paramètres réseau de votre machine autorisent les connexions entrantes.
+- Tous les joueurs doivent être sur le **même réseau local** et utiliser la **même version** du jeu.
+- Sur le PC de l'hôte, le pare-feu doit autoriser le jeu : port **3855 en TCP** (partie) et **3856 en UDP** (liste des serveurs). Sous Windows, acceptez la demande qui s'affiche la première fois.
+- Certains réseaux, par exemple un Wi-Fi public ou scolaire, empêchent les PC de communiquer entre eux. Utilisez alors un autre réseau ou un câble.
 
 Amusez-vous bien et n'hésitez pas à partager vos retours !
 
