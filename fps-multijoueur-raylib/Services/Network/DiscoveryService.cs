@@ -16,7 +16,7 @@ using DeadOpsArcade3D.Models.Settings;
 public class DiscoveryService : IDiscoveryService
 {
     /// <summary>Increase it when the format of the game messages changes: different versions do not see each other</summary>
-    private const int VERSION = 2; // 2: skin
+    private const int VERSION = 3; // 2: skin, 3: height of the feet
 
     /// <summary>Question sent by the launchers</summary>
     internal static readonly string Query = $"DEADOPS?|{VERSION}";

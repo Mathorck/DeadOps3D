@@ -56,7 +56,7 @@ public class WeaponRenderable : IRenderable
         else _time += GetFrameTime();
         int animationFrame = (int)(_time * ANIM_FPS);
 
-        WeaponAnimation resting = _player.IsMoving ? WeaponAnimation.Walk : WeaponAnimation.Idle;
+        WeaponAnimation resting = _player.IsWalking ? WeaponAnimation.Walk : WeaponAnimation.Idle;
         bool looping = _current is WeaponAnimation.Idle or WeaponAnimation.Walk;
         if (looping ? _current != resting : animationFrame >= _model!.Frames[(int)_current])
         {

@@ -9,7 +9,7 @@ using DeadOpsArcade3D.Models.Entities;
 /// <summary>Draws the other players</summary>
 public class PlayerRenderable : IRenderable
 {
-    private const float EYE_HEIGHT = 0.39f;
+    private const float SOLE_HEIGHT = 0.01f; // so the soles do not flicker with the ground
 
     private readonly IRemotePlayerService _players;
     private readonly Lighting _lighting;
@@ -39,7 +39,8 @@ public class PlayerRenderable : IRenderable
             Vector3 position = Vector3.Lerp(player.PreviousPosition, player.Position, frame.Alpha);
             if (!_visibility.IsVisible(position, 0.45f)) continue;
 
-            _models.Draw(player.Skin, player.Animation, player.AnimationFrame, position - new Vector3(0, EYE_HEIGHT, 0), player.Angle);
+            Vector3 feet = position with { Y = float.Lerp(player.PreviousFeet, player.Feet, frame.Alpha) + SOLE_HEIGHT };
+            _models.Draw(player.Skin, player.Animation, player.AnimationFrame, feet, player.Angle);
         }
     }
 

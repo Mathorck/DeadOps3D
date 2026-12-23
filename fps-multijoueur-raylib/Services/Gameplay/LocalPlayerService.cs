@@ -11,10 +11,22 @@ public class LocalPlayerService : ILocalPlayerService
     // Distance per step (60 steps per second)
     private const float WALK_SPEED = 0.03f;
     private const float SPRINT_SPEED = 0.05f;
+    private const float CROUCH_SPEED = 0.017f;
     private const float MAX_PITCH = 1.55f; // almost vertical
 
-    /// <summary>Hitbox against bullets (half size)</summary>
-    private static readonly Vector3 _halfSize = new(0.496f, 0.681f, 0.196f);
+    // Height of the eyes above the feet
+    private const float STAND_EYES = 0.4f;
+    private const float CROUCH_EYES = 0.27f;
+    private const float CROUCH_TIME = 0.15f; // seconds to go from one to the other
+
+    // Jump: about 0.28 high, for 0.7 s. The ceiling is at 1
+    private const float JUMP_SPEED = 1.6f;
+    private const float GRAVITY = 4.6f;
+
+    // Hitbox against bullets. Its height follows the eyes, so it is smaller when crouching
+    private const float HALF_WIDTH = 0.496f;
+    private const float HALF_DEPTH = 0.196f;
+    private const float HEAD_ABOVE_EYES = 0.18f;
 
     private static readonly Vector3[] _spawnPoints =
     {
@@ -25,23 +37,27 @@ public class LocalPlayerService : ILocalPlayerService
     private readonly IMapService _map;
     private readonly Timer _punchTimer = new(1f);
     private float _yaw, _pitch;
+    private float _verticalSpeed;
+    private float _eyes = STAND_EYES;
 
     /// <summary>Creates the player at a starting point</summary>
     public LocalPlayerService(IMapService map, INicknameService nickname, ISettingsService settings)
     {
         _map = map;
         Player = new LocalPlayer(nickname.Nickname, settings.Current.Skin);
-        Spawn();
+        Spawn(Array.Empty<Vector3>());
     }
 
     /// <inheritdoc />
     public LocalPlayer Player { get; }
 
     /// <inheritdoc />
-    public void Spawn()
+    public void Spawn(IEnumerable<Vector3> others)
     {
         Player.Health = LocalPlayer.MAX_HEALTH;
-        Player.Position = Player.PreviousPosition = _spawnPoints[Random.Shared.Next(_spawnPoints.Length)];
+        Player.Position = Player.PreviousPosition = ChooseSpawnPoint(others.ToArray());
+        Player.Feet = _verticalSpeed = 0;
+        _eyes = STAND_EYES;
         // Looks towards the centre of the map
         Vector3 toward = Vector3.Normalize(new Vector3(0, 1, 0) - Player.Position);
         _yaw = MathF.Atan2(toward.X, toward.Z);
@@ -60,9 +76,30 @@ public class LocalPlayerService : ILocalPlayerService
     /// <inheritdoc />
     public void Move(in PlayerInput input)
     {
-        float speed = input.Sprint ? SPRINT_SPEED : WALK_SPEED;
-        float forwardSpeed = (input.Forward ? speed : 0) - (input.Backward ? WALK_SPEED : 0);
-        float sideSpeed = (input.Right ? WALK_SPEED : 0) - (input.Left ? WALK_SPEED : 0);
+        Player.IsCrouching = input.Crouch;
+        MoveVertically(input.Jump);
+        MoveHorizontally(input);
+    }
+
+    private void MoveVertically(bool jump)
+    {
+        if (jump && Player.IsOnGround) _verticalSpeed = JUMP_SPEED;
+        Player.Feet = MathF.Max(Player.Feet + _verticalSpeed * GameplayService.STEP, 0);
+        _verticalSpeed = Player.IsOnGround ? 0 : _verticalSpeed - GRAVITY * GameplayService.STEP;
+
+        const float STEP_SIZE = (STAND_EYES - CROUCH_EYES) / CROUCH_TIME * GameplayService.STEP;
+        _eyes = Player.IsCrouching ? MathF.Max(_eyes - STEP_SIZE, CROUCH_EYES) : MathF.Min(_eyes + STEP_SIZE, STAND_EYES);
+        Player.Position = Player.Position with { Y = Player.Feet + _eyes };
+    }
+
+    private void MoveHorizontally(in PlayerInput input)
+    {
+        // A crouched player keeps the speed of the jump until the ground
+        bool slow = Player.IsCrouching && Player.IsOnGround;
+        float walkSpeed = slow ? CROUCH_SPEED : WALK_SPEED;
+        float speed = input.Sprint && !slow ? SPRINT_SPEED : walkSpeed;
+        float forwardSpeed = (input.Forward ? speed : 0) - (input.Backward ? walkSpeed : 0);
+        float sideSpeed = (input.Right ? walkSpeed : 0) - (input.Left ? walkSpeed : 0);
         if (forwardSpeed == 0 && sideSpeed == 0) return;
 
         Vector3 forward = Vector3.Normalize(new Vector3(Player.Direction.X, 0, Player.Direction.Z));
@@ -83,17 +120,19 @@ public class LocalPlayerService : ILocalPlayerService
         _punchTimer.Update(GameplayService.STEP);
 
         AnimationState animation;
-        if (_punchTimer.IsRunning) animation = AnimationState.Punch;
-        else if (input.Forward || input.Backward || input.Left || input.Right) animation = AnimationState.Walk;
-        else if (input.Jump) animation = AnimationState.Jump;
-        else if (input.Fire)
-        {
-            _punchTimer.Start();
-            animation = AnimationState.Punch;
-        }
+        bool crouching = Player.IsCrouching && Player.IsOnGround;
+        bool walking = input.Forward || input.Backward || input.Left || input.Right;
+        if (input.Fire && !_punchTimer.IsRunning && !walking) _punchTimer.Start();
+
+        if (_punchTimer.IsRunning) animation = crouching ? AnimationState.CrouchShoot : AnimationState.Punch;
+        else if (!Player.IsOnGround) animation = AnimationState.Jump;
+        else if (walking) animation = crouching ? AnimationState.CrouchWalk : AnimationState.Walk;
+        else if (crouching) animation = AnimationState.CrouchIdle;
         else animation = input.Emote ?? AnimationState.Idle;
 
-        Player.AnimationFrame = animation == Player.Animation ? Player.AnimationFrame + 1 : 0;
+        // Standing up while shooting must not start the recoil again
+        bool same = animation == Player.Animation || (IsShooting(animation) && IsShooting(Player.Animation));
+        Player.AnimationFrame = same ? Player.AnimationFrame + 1 : 0;
         Player.Animation = animation;
     }
 
@@ -101,6 +140,19 @@ public class LocalPlayerService : ILocalPlayerService
     public bool IsHit(Vector3 point, float margin)
     {
         Vector3 offset = Vector3.Abs(point - Player.Position);
-        return offset.X <= _halfSize.X + margin && offset.Y <= _halfSize.Y + margin && offset.Z <= _halfSize.Z + margin;
+        return offset.X <= HALF_WIDTH + margin && offset.Z <= HALF_DEPTH + margin &&
+               point.Y >= Player.Feet - margin && point.Y <= Player.Position.Y + HEAD_ABOVE_EYES + margin;
+    }
+
+    /// <summary>The point whose closest player is the farthest away, or a random one if the player is alone</summary>
+    private static Vector3 ChooseSpawnPoint(Vector3[] others)
+    {
+        if (others.Length == 0) return _spawnPoints[Random.Shared.Next(_spawnPoints.Length)];
+        return _spawnPoints.MaxBy(point => others.Min(other => Vector3.DistanceSquared(point, other)));
+    }
+
+    private static bool IsShooting(AnimationState animation)
+    {
+        return animation is AnimationState.Punch or AnimationState.CrouchShoot;
     }
 }

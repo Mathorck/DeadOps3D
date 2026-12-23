@@ -21,6 +21,9 @@ public enum GameAction
     /// <summary>Jumps</summary>
     Jump,
 
+    /// <summary>Crouches while the key is held</summary>
+    Crouch,
+
     /// <summary>Reloads the weapon</summary>
     Reload,
 

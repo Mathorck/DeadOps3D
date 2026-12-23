@@ -33,6 +33,15 @@ public class LocalPlayer
     /// <summary>Position at the previous step, to draw smoothly between the two</summary>
     public Vector3 PreviousPosition { get; set; }
 
+    /// <summary>Height of the feet above the ground, more than 0 during a jump</summary>
+    public float Feet { get; set; }
+
+    /// <summary>True while the crouch key is held</summary>
+    public bool IsCrouching { get; set; }
+
+    /// <summary>True if the feet touch the ground</summary>
+    public bool IsOnGround => Feet <= 0;
+
     /// <summary>Look direction (length 1)</summary>
     public Vector3 Direction { get; set; }
 
@@ -48,6 +57,6 @@ public class LocalPlayer
     /// <summary>Frame of the animation</summary>
     public int AnimationFrame { get; set; }
 
-    /// <summary>True if the player moved during the last step</summary>
-    public bool IsMoving => Position != PreviousPosition;
+    /// <summary>True if the player walked during the last step</summary>
+    public bool IsWalking => IsOnGround && (Position.X != PreviousPosition.X || Position.Z != PreviousPosition.Z);
 }

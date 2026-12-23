@@ -8,7 +8,7 @@ public readonly record struct DtoPlayerState
 {
     /// <summary>Creates the state of a player</summary>
     public DtoPlayerState(int id, Vector3 position, Vector3 direction, string nickname, bool fired, AnimationState animation, int frame,
-        PlayerSkin skin)
+        PlayerSkin skin, float feet)
     {
         Id = id;
         Position = position;
@@ -18,6 +18,7 @@ public readonly record struct DtoPlayerState
         Animation = animation;
         Frame = frame;
         Skin = skin;
+        Feet = feet;
     }
 
     /// <summary>Number given by the server</summary>
@@ -43,4 +44,7 @@ public readonly record struct DtoPlayerState
 
     /// <summary>Character chosen by the player</summary>
     public PlayerSkin Skin { get; }
+
+    /// <summary>Height of the feet above the ground, more than 0 during a jump</summary>
+    public float Feet { get; }
 }

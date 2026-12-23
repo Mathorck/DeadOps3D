@@ -32,12 +32,14 @@ public class RemotePlayerService : IRemotePlayerService
             {
                 _players[state.Id] = player = new Player();
                 player.Position = player.PreviousPosition = state.Position;
+                player.Feet = player.PreviousFeet = state.Feet;
             }
 
             player.IsPresent = true;
             player.Nickname = state.Nickname;
             player.Skin = state.Skin;
             player.ServerPosition = state.Position;
+            player.ServerFeet = state.Feet;
             player.Angle = MathF.Atan2(state.Direction.X, state.Direction.Z);
             // Keep our own counter, unless it drifts too far
             if (player.Animation != state.Animation || Math.Abs(player.AnimationFrame - state.Frame) > 6)
@@ -60,11 +62,16 @@ public class RemotePlayerService : IRemotePlayerService
         foreach (Player player in _players.Values)
         {
             player.PreviousPosition = player.Position;
+            player.PreviousFeet = player.Feet;
             player.AnimationFrame++;
-            if (Vector3.DistanceSquared(player.Position, player.ServerPosition) > 4f)
-                player.Position = player.PreviousPosition = player.ServerPosition; // respawn
-            else
-                player.Position = Vector3.Lerp(player.Position, player.ServerPosition, 0.4f);
+            if (Vector3.DistanceSquared(player.Position, player.ServerPosition) > 4f) // respawn
+            {
+                player.Position = player.PreviousPosition = player.ServerPosition;
+                player.Feet = player.PreviousFeet = player.ServerFeet;
+                continue;
+            }
+            player.Position = Vector3.Lerp(player.Position, player.ServerPosition, 0.4f);
+            player.Feet = float.Lerp(player.Feet, player.ServerFeet, 0.4f);
         }
     }
 }

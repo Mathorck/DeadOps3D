@@ -106,6 +106,8 @@ public class GameScreen : IScreen
         _input.Right = IsKeyDown(keys[GameAction.Right].Key);
         _input.Sprint = IsKeyDown(keys[GameAction.Sprint].Key);
 
+        _input.Crouch = IsKeyDown(keys[GameAction.Crouch].Key);
+
         // A press is kept until the next logic step, otherwise it could be lost
         _input.Jump |= IsKeyPressed(keys[GameAction.Jump].Key);
         _input.Fire |= IsMouseButtonPressed(MouseButton.Left);

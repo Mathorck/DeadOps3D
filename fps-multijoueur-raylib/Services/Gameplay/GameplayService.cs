@@ -21,6 +21,7 @@ public class GameplayService : IGameplayService
     private readonly IWeaponService _weapon;
     private readonly IBulletService _bullets;
     private int _tick;
+    private bool _knowsOthers;
 
     /// <summary>Groups the rules of the game</summary>
     public GameplayService(IClientService client, ILocalPlayerService localPlayer, IRemotePlayerService remotePlayers,
@@ -39,19 +40,28 @@ public class GameplayService : IGameplayService
         LocalPlayer player = _localPlayer.Player;
         player.PreviousPosition = player.Position;
 
-        while (_client.TryReceive(out DtoPlayerState[]? states)) _remotePlayers.Apply(states);
+        while (_client.TryReceive(out DtoPlayerState[]? states))
+        {
+            _remotePlayers.Apply(states);
+            if (!_knowsOthers) Spawn(); // the first starting point was chosen without knowing where the others are
+            _knowsOthers = true;
+        }
         _remotePlayers.Update();
 
-        if (!paused)
-        {
-            _localPlayer.Move(input);
-            _weapon.Update(input);
-        }
-        _localPlayer.Animate(paused ? new PlayerInput() : input);
+        // The menu stops the player, but a jump goes on until the ground
+        PlayerInput move = paused ? new PlayerInput() : input;
+        _localPlayer.Move(move);
+        if (!paused) _weapon.Update(input);
+        _localPlayer.Animate(move);
         _bullets.Update();
 
-        if (player.Health <= 0) _localPlayer.Spawn();
+        if (player.Health <= 0) Spawn();
 
         if (++_tick % TICKS_PER_SEND == 0) _client.Send(player);
+    }
+
+    private void Spawn()
+    {
+        _localPlayer.Spawn(_remotePlayers.Players.Values.Select(player => player.ServerPosition));
     }
 }

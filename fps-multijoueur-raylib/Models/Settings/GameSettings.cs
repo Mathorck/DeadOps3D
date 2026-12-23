@@ -31,6 +31,7 @@ public class GameSettings
         [GameAction.Right] = new KeyBinding(KeyboardKey.D, "D"),
         [GameAction.Sprint] = new KeyBinding(KeyboardKey.LeftShift, "Maj gauche"),
         [GameAction.Jump] = new KeyBinding(KeyboardKey.Space, "Espace"),
+        [GameAction.Crouch] = new KeyBinding(KeyboardKey.C, "C"),
         [GameAction.Reload] = new KeyBinding(KeyboardKey.R, "R"),
         [GameAction.PlayerList] = new KeyBinding(KeyboardKey.Tab, "Tab")
     };

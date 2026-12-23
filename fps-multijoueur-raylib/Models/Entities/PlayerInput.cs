@@ -20,6 +20,9 @@ public struct PlayerInput
     /// <summary>Runs</summary>
     public bool Sprint { get; set; }
 
+    /// <summary>Crouches</summary>
+    public bool Crouch { get; set; }
+
     /// <summary>Jump key pressed, true for a single step</summary>
     public bool Jump { get; set; }
 

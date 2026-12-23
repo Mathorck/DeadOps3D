@@ -23,6 +23,7 @@ public class SettingsMenu : IWidget
     {
         (GameAction.Forward, "Avancer"), (GameAction.Backward, "Reculer"), (GameAction.Left, "Aller à gauche"),
         (GameAction.Right, "Aller à droite"), (GameAction.Sprint, "Courir"), (GameAction.Jump, "Sauter"),
+        (GameAction.Crouch, "S'accroupir"),
         (GameAction.Reload, "Recharger"), (GameAction.PlayerList, "Liste des joueurs")
     };
 

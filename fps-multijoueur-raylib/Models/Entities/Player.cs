@@ -21,6 +21,15 @@ public class Player
     /// <summary>Last position received: the player glides towards it</summary>
     public Vector3 ServerPosition { get; set; }
 
+    /// <summary>Height of the feet above the ground now</summary>
+    public float Feet { get; set; }
+
+    /// <summary>Height of the feet at the previous step</summary>
+    public float PreviousFeet { get; set; }
+
+    /// <summary>Last height of the feet received</summary>
+    public float ServerFeet { get; set; }
+
     /// <summary>Angle the player is facing, in radians</summary>
     public float Angle { get; set; }
 

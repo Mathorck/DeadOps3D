@@ -12,7 +12,7 @@ public enum AnimationState
     /// <summary>Does not move</summary>
     Idle,
 
-    /// <summary>Jumps on the spot</summary>
+    /// <summary>Is in the air. The height is not in the animation, it comes from the game</summary>
     Jump,
 
     /// <summary>Shakes the head</summary>
@@ -43,5 +43,14 @@ public enum AnimationState
     Wave,
 
     /// <summary>Nods the head</summary>
-    Yes
+    Yes,
+
+    /// <summary>Crouches without moving</summary>
+    CrouchIdle,
+
+    /// <summary>Walks while crouching</summary>
+    CrouchWalk,
+
+    /// <summary>Shoots while crouching</summary>
+    CrouchShoot
 }
