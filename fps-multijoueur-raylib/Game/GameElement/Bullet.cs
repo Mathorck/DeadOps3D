@@ -189,6 +189,7 @@ public class Bullet
     {
         bulletSound = Raylib.LoadSound("./ressources/sound/bullet.wav");
         bulletModel = Raylib.LoadModel("./ressources/model3d/ammo/bullet.glb");
+        Psx.Appliquer(bulletModel);
     }
 }
 

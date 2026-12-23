@@ -16,12 +16,6 @@ public static class Gui
     private static bool ChoseSensi = false;
 
     private static readonly Rectangle healthBar = new(20, GetScreenHeight() - 80, 180, 60);
-    private static Texture2D wepon;
-
-    // Variable globale pour contrôler le mouvement de l'arme
-    private static float weaponMovement = 0.0f; // Position de l'arme
-    private static float weaponTime = 0.0f; // Temps utilisé pour l'oscillation
-    private static float weaponAmplitude = 100.0f; // Amplitude du mouvement
 
     #region Sys
     /// <summary>
@@ -29,7 +23,6 @@ public static class Gui
     /// </summary>
     public static void Render()
     {
-        Weapon();
         Crossair();
         MiniMap();
         VieAndBullet();
@@ -42,11 +35,11 @@ public static class Gui
     
     public static void Init()
     {
-        wepon = LoadTexture("./ressources/textures/ShootGun.png");
+        WeaponView.Init();
     }
     public static void Unload()
     {
-        UnloadTexture(wepon);
+        WeaponView.Unload();
     }
     #endregion
 
@@ -65,9 +58,9 @@ public static class Gui
         int width = GetScreenWidth();
         int height = GetScreenHeight();
 
-        DrawRectangle(width / 2 - crossWidth / 2, height / 2 - crossWeight / 2, crossWidth, crossWeight, Color.Black);
+        DrawRectangle(width / 2 - crossWidth / 2, height / 2 - crossWeight / 2, crossWidth, crossWeight, Color.RayWhite);
 
-        DrawRectangle(width / 2 - crossWeight / 2, height / 2 - crossHeight / 2, crossWeight, crossHeight, Color.Black);
+        DrawRectangle(width / 2 - crossWeight / 2, height / 2 - crossHeight / 2, crossWeight, crossHeight, Color.RayWhite);
     }
     #endregion
     
@@ -89,22 +82,6 @@ public static class Gui
     }
 
     #endregion
-
-    private static void Weapon()
-    {
-        if (IsKeyDown(KeyboardKey.W) || IsKeyDown(KeyboardKey.S) || IsKeyDown(KeyboardKey.A) ||
-            IsKeyDown(KeyboardKey.D))
-        {
-            float wpnSpeed = IsKeyDown(KeyboardKey.LeftShift) ? 4.0f : 2.0f;
-            weaponTime += wpnSpeed * GetFrameTime();
-            weaponMovement = (float)(Math.Sin(weaponTime) * weaponAmplitude);
-        }
-        
-        DrawTexture(wepon, 
-            (int)((GetScreenWidth() - wepon.Width) * 0.5f + 100) + (int)weaponMovement, 
-            GetScreenHeight() - wepon.Height - (int)Math.Abs(weaponMovement * 0.5f) +100, 
-            Color.White);
-    }
 
     private static void MiniMap()
     {

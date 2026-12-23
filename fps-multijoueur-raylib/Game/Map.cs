@@ -16,7 +16,7 @@ public static class Map
         map = LoadImage("./ressources/textures/Map.png");
         Cubicmap = LoadTextureFromImage(map);
         Mesh mesh = GenMeshCubicmap(map, new Vector3(1.0f, 1.0f, 1.0f));
-        model = LoadModelFromMesh(mesh);
+        model = Psx.CreerMap(mesh); // avec la lumière des LED
 
         Texture2D texture = LoadTexture("./ressources/textures/Under.png");
 
@@ -28,7 +28,6 @@ public static class Map
 
     public static void Unload()
     {
-        UnloadImage(map);
         UnloadModel(model);
         UnloadTexture(Cubicmap);
     }
@@ -36,5 +35,6 @@ public static class Map
     public static void Render()
     {
         DrawModel(model, MapPosition, 1f, Color.White);
+        Psx.DessinerLeds();
     }
 }

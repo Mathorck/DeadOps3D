@@ -30,12 +30,14 @@ public class Weapon
             Player.Bullet--;
             fireTimer.Reset();
             fireTimer.Start();
+            WeaponView.Tirer();
         }
 
         if ((IsKeyPressed(KeyboardKey.R) || (IsMouseButtonPressed(MouseButton.Left) && Player.Bullet <= 0)) && !reloadTimer.IsRunning && Player.Bullet < 30)
         {
             reloadTimer.Reset();
             reloadTimer.Start();
+            WeaponView.Recharger();
         }
 
         if (reloadTimer.IsFinished)

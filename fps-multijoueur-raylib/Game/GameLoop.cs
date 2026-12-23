@@ -67,7 +67,6 @@ public static class GameLoop
             // Empêche de fermer le jeu avec ESC
             if (WindowShouldClose() && !IsKeyDown(KeyboardKey.Escape) /*C'est un objet magique qui nous servira plus tard */)
             {
-                UnloadModel(Player.DefaultModel);
                 ferme = true;
             }
             ///////////////////s
@@ -89,10 +88,12 @@ public static class GameLoop
     /// </summary>
     private static void SetVariables()
     {
-
+        // Rendu PS1, à initialiser avant les modèles
+        Psx.Init();
 
         // Modèle utilisé par les joueurs
         Player.DefaultModel = LoadModel("ressources/model3d/character/robot.glb");
+        Psx.Appliquer(Player.DefaultModel);
 
         //Spawn aléatoire
         random = new Random();
@@ -136,7 +137,7 @@ public static class GameLoop
         //Player.VerifPacket();s
 
         BeginDrawing();
-        ClearBackground(Color.RayWhite);
+        Psx.Debut(camera);
 
         BeginMode3D(camera);
 
@@ -147,6 +148,11 @@ public static class GameLoop
         Player.DrawAll(Player.PlayerList);
 
         EndMode3D();
+
+        WeaponView.Render(IsKeyDown(KeyboardKey.W) || IsKeyDown(KeyboardKey.A) ||
+                          IsKeyDown(KeyboardKey.S) || IsKeyDown(KeyboardKey.D));
+        Psx.Fin();
+
         Gui.Render();
         EndDrawing();
     }
@@ -158,5 +164,6 @@ public static class GameLoop
         Bullet.Unload();
         
         UnloadModel(Player.DefaultModel);
+        Psx.Unload();
     }
 }
