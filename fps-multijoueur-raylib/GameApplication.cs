@@ -166,7 +166,7 @@ public class GameApplication
             new MapRenderable(_map, psx, lighting, visibility),
             new LedRenderable(psx, lighting)
         };
-        MiniMapRenderable miniMap = new(localPlayer);
+        MiniMapRenderable miniMap = new(localPlayer, _map, lighting);
         PlayerListRenderable playerList = new(localPlayer, remotePlayers, _settings, _touch);
         IRenderable[] hud =
         {
