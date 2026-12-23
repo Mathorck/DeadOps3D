@@ -39,46 +39,53 @@ public class Launcher
     /// <summary>Message shown at the bottom of the pages, for example when a connection failed</summary>
     public static string Error = "";
 
+    private static LauncherResult? result;
+
+    // Connection in progress, null if there is none
+    private static Task<bool>? connection;
+    private static string connectionHost = "";
+
     /// <summary>
-    ///     Starts the launcher
+    ///     Shows the launcher until the player joins a game or quits
     /// </summary>
-    public static void Init()
+    public static LauncherResult Show()
     {
-        InitWindow(GetScreenWidth(), GetScreenHeight(), "Launcher");
-        SetTargetFPS(60);
-
-        bool close = false;
-        bool joinServer = false;
-        string joinIp = "127.0.0.1";
-        int joinPort = Program.DEFAULT_PORT;
         string serverName = "";
-
         using Discovery.Search search = new();
 
-        while (!WindowShouldClose() && !close)
+        while (result == null)
         {
-            ClearBackground(Color.RayWhite);
-            switch (currentPage)
-            {
-                case LauncherPage.Host:
-                    Host(ref serverName, ref close, ref joinServer);
-                    break;
+            if (WindowShouldClose()) return LauncherResult.Quit;
+            if (IsKeyPressed(KeyboardKey.F11)) ToggleFullscreen();
 
-                case LauncherPage.Play:
-                    Play(search, ref joinIp, ref joinPort, ref close, ref joinServer);
-                    break;
-
-                default:
-                    close = true;
-                    break;
-            }
+            if (connection != null)
+                WaitForConnection();
+            else if (currentPage == LauncherPage.Host)
+                Host(ref serverName);
+            else
+                Play(search);
         }
 
-        CloseWindow();
-        search.Dispose();
+        SetMouseCursor(MouseCursor.Default);
+        return result.Value;
+    }
 
-        if (joinServer)
-            Client.StartClient(joinIp, joinPort);
+    private static void Join(string host, int port)
+    {
+        Error = "";
+        connectionHost = host;
+        connection = Client.Connect(host, port);
+    }
+
+    /// <summary>The connection runs in the background, so the window never freezes</summary>
+    private static void WaitForConnection()
+    {
+        Program.DrawMessage($"Connexion à {connectionHost}...", Color.RayWhite, Color.Gray);
+        if (!connection!.IsCompleted) return;
+
+        if (connection.Result) result = LauncherResult.Play;
+        else Error = $"Connexion impossible à {connectionHost}";
+        connection = null;
     }
 
     /// <summary>
@@ -126,10 +133,10 @@ public class Launcher
     /// <summary>
     ///     Shows the "Jouer" (play) page
     /// </summary>
-    /// <param name="close">Set to true to close the window</param>
-    private static void Play(Discovery.Search search, ref string joinIp, ref int joinPort, ref bool close, ref bool joinServer)
+    private static void Play(Discovery.Search search)
     {
         BeginDrawing();
+        ClearBackground(Color.RayWhite);
         TopButtons(TEXT_PLAY);
 
         MouseCursor mouseCursor = MouseCursor.Default;
@@ -144,12 +151,7 @@ public class Launcher
             {
                 mouseCursor = MouseCursor.PointingHand;
                 if (IsMouseButtonPressed(MouseButton.Left))
-                {
-                    close = true;
-                    joinServer = true;
-                    joinIp = servers[i].Ip;
-                    joinPort = servers[i].Port;
-                }
+                    Join(servers[i].Ip, servers[i].Port);
             }
         }
 
@@ -159,6 +161,7 @@ public class Launcher
             DrawText(text, (GetScreenWidth() - MeasureText(text, FONT_SIZE)) / 2, GetScreenHeight() / 3, FONT_SIZE, Color.Gray);
         }
         DrawError();
+        DrawHelp();
         directJoin.Draw();
         if (directJoin.CheckCollision(GetMousePosition()))
         {
@@ -174,12 +177,7 @@ public class Launcher
                 directJoin.RemoveChar();
 
             if (IsKeyPressed(KeyboardKey.Enter))
-            {
-                close = true;
-                joinServer = true;
-                joinIp = directJoin.inputText.Trim();
-                joinPort = Program.DEFAULT_PORT;
-            }
+                Join(directJoin.inputText.Trim(), Program.DEFAULT_PORT);
                 
         }
         SetMouseCursor(mouseCursor);
@@ -193,9 +191,7 @@ public class Launcher
     ///     Shows the "Heberger" (host) page
     /// </summary>
     /// <param name="serverName">Name typed for the server</param>
-    /// <param name="close"></param>
-    /// <param name="joinServer"></param>
-    private static void Host(ref string serverName, ref bool close, ref bool joinServer)
+    private static void Host(ref string serverName)
     {
         Rectangle textBox = new(GetScreenWidth() * 0.5f - 500, GetScreenHeight() * 0.5f - 25, 1000, 50);
         int framesCounter = 0;
@@ -215,6 +211,7 @@ public class Launcher
 
         TopButtons(TEXT_HOST);
         DrawError();
+        DrawHelp();
 
         DrawText(
             "ENTREZ LE NOM DU SERVEUR",
@@ -273,14 +270,16 @@ public class Launcher
                 return;
             }
 
-            close = true;
-            joinServer = !serverOnly;
-            if (serverOnly)
-            {
-                CloseWindow();
-                Thread.Sleep(Timeout.Infinite); // the server runs in its own threads
-            }
+            if (serverOnly) result = LauncherResult.ServerOnly;
+            else Join("127.0.0.1", Program.DEFAULT_PORT);
         }
+    }
+
+    private static void DrawHelp()
+    {
+        const string HELP = "Échap : quitter   F11 : fenêtre";
+        int size = FONT_SIZE / 2;
+        DrawText(HELP, GetScreenWidth() - MeasureText(HELP, size) - size, GetScreenHeight() - 2 * size, size, Color.Gray);
     }
 
     private static void DrawError()

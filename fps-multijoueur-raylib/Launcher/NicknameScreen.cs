@@ -13,36 +13,37 @@ public static class NicknameScreen
     private const string TITLE = "Bienvenue !";
     private const int MIN = 3, MAX = 25;
 
-    public static void Start()
+    /// <returns>False if the player closed the window</returns>
+    public static bool Show()
     {
-        InitWindow(GetScreenWidth(), GetScreenHeight(), "Dead Ops 3D");
-        SetTargetFPS(60);
-
         int width = GetScreenWidth() / 2, height = GetScreenHeight() / 10, fontSize = GetScreenHeight() / 30;
         float x = (GetScreenWidth() - width) * 0.5f, y = GetScreenHeight() * 0.42f;
 
-        InputButton fieldOfView = new(new Rectangle(x, y, width, height), "Pseudo", MAX, Color.LightGray,
+        InputButton field = new(new Rectangle(x, y, width, height), "Pseudo", MAX, Color.LightGray,
             Color.Black, Color.Black, Color.LightGray, Color.Black, Color.Black, false);
-        fieldOfView.inputText = Load();
+        field.inputText = Load();
         Button play = new(new Rectangle(x, y + height + fontSize, width, height), "JOUER", Color.Blue, Color.White, Color.DarkBlue, Color.White);
         string error = "";
         bool valid = false;
 
-        while (!valid && !WindowShouldClose())
+        while (!valid)
         {
-            fieldOfView.CheckCollision(fieldOfView.rectangle.Position + fieldOfView.rectangle.Size / 2); // always active, there is only one field
+            if (WindowShouldClose()) return false;
+            if (IsKeyPressed(KeyboardKey.F11)) ToggleFullscreen();
+
+            field.CheckCollision(field.rectangle.Position + field.rectangle.Size / 2); // always active, there is only one field
             for (int key = GetCharPressed(); key > 0; key = GetCharPressed())
                 if (key is not (',' or ';' or '|')) // separators used in network messages
-                    fieldOfView.AddChar((char)key);
+                    field.AddChar((char)key);
             if (IsKeyPressed(KeyboardKey.Backspace) || IsKeyPressedRepeat(KeyboardKey.Backspace))
-                fieldOfView.RemoveChar();
+                field.RemoveChar();
 
             bool hovered = play.CheckCollision(GetMousePosition());
             SetMouseCursor(hovered ? MouseCursor.PointingHand : MouseCursor.Default);
 
             if (IsKeyPressed(KeyboardKey.Enter) || (hovered && IsMouseButtonReleased(MouseButton.Left)))
             {
-                valid = fieldOfView.inputText.Trim().Length >= MIN;
+                valid = field.inputText.Trim().Length >= MIN;
                 error = valid ? "" : $"Le pseudo doit contenir au moins {MIN} caractères";
             }
 
@@ -50,19 +51,16 @@ public static class NicknameScreen
             ClearBackground(Color.RayWhite);
             int titleSize = GetScreenHeight() / 7;
             DrawText(TITLE, (GetScreenWidth() - MeasureText(TITLE, titleSize)) / 2, GetScreenHeight() / 7, titleSize, Color.Black);
-            fieldOfView.Draw();
-            fieldOfView.DrawBorder(1);
+            field.Draw();
+            field.DrawBorder(1);
             play.Draw();
             DrawText(error, (GetScreenWidth() - MeasureText(error, fontSize)) / 2, (int)(y + 2 * height + 2 * fontSize), fontSize, Color.Red);
             EndDrawing();
         }
 
-        CloseWindow();
-        if (!valid) return;
-
-        Player.Name = fieldOfView.inputText.Trim();
+        Player.Name = field.inputText.Trim();
         Save(Player.Name);
-        Launcher.Init();
+        return true;
     }
 
     private static string Load()

@@ -20,36 +20,39 @@ internal class Client
 {
     private static readonly ConcurrentQueue<PlayerState[]> received = new();
     private static readonly StringBuilder message = new();
+    private const int CONNECTION_TIMEOUT_MS = 5000;
+
     private static TcpClient client = new();
     private static StreamWriter? output;
     private static bool sendFire;
 
     /// <summary>
-    ///     Connects to a server and starts the game
+    ///     Connects to a server, without blocking the window
     /// </summary>
     /// <param name="host">IP address of the server</param>
     /// <param name="port"></param>
-    public static void StartClient(string host, int port)
+    /// <returns>False if the server cannot be reached</returns>
+    public static async Task<bool> Connect(string host, int port)
     {
         ConsoleWarning("Starting client ...");
+        TcpClient newClient = new() { NoDelay = true };
         try
         {
-            client = new TcpClient { NoDelay = true };
-            client.Connect(host, port);
+            using CancellationTokenSource timeout = new(CONNECTION_TIMEOUT_MS);
+            await newClient.ConnectAsync(host, port, timeout.Token);
         }
         catch (Exception e)
         {
+            newClient.Dispose();
             ConsoleError($"Failed to connect to {host} \n{e}");
-            Launcher.Launcher.Error = $"Connexion impossible à {host}";
-            Launcher.Launcher.Init();
-            return;
+            return false;
         }
         ConsoleSuccess("Connected to the server");
+        client = newClient;
         output = new StreamWriter(client.GetStream(), new UTF8Encoding(false)) { AutoFlush = false };
 
         new Thread(ReceiveMessages) { IsBackground = true }.Start();
-
-        GameLoop.StartGame();
+        return true;
     }
 
     /// <summary>Reads the server messages in another thread. They are applied by the game logic</summary>

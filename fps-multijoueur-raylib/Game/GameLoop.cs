@@ -19,16 +19,12 @@ public static class GameLoop
     private static PlayerInput input = new();
 
     /// <summary>
-    ///     Starts the game
+    ///     Runs the game in the window that is already open, until the player quits
     /// </summary>
-    public static void StartGame()
+    public static void Run()
     {
-        SetConfigFlags(ConfigFlags.VSyncHint);
-        InitWindow(GetScreenWidth(), GetScreenHeight(), "Dead Ops 3D");
         SetExitKey(KeyboardKey.Null); // ESC opens the settings
-        ToggleFullscreen();
-        SetTargetFPS(Math.Max(60, GetMonitorRefreshRate(GetCurrentMonitor())));
-        InitAudioDevice();
+        Program.DrawMessage("Chargement...", Color.Black, Color.RayWhite);
 
         Image mapImage = LoadImage("./ressources/textures/Map.png");
         Map.Init(ReadWalls(mapImage));
@@ -57,10 +53,7 @@ public static class GameLoop
         }
 
         GameRenderer.Unload();
-        CloseAudioDevice();
-        CloseWindow();
         File.WriteAllText("sensi.txt", sensitivity + Environment.NewLine);
-        Environment.Exit(0);
     }
 
     /// <summary>A white pixel is a wall</summary>
