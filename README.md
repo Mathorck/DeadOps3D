@@ -40,6 +40,22 @@ Choisissez un pseudo au démarrage. Il est gardé pour la prochaine fois.
 ### Pour héberger une partie :
 1. Allez dans **Héberger**, donnez un nom à la partie et cliquez sur **Héberger**.
 
+### Pour héberger une partie avec Docker :
+Le conteneur contient seulement le serveur : pas de fenêtre ni de carte graphique. Il fonctionne aussi sur un processeur ARM, comme celui d'un Raspberry Pi. Dans le dossier du projet :
+```bash
+docker compose up -d --build
+```
+Le nom de la partie se change dans `compose.yaml`.
+
+- **Sous Linux**, la partie apparaît dans la liste de la page **Jouer**.
+- **Sous Windows et macOS**, Docker bloque la recherche automatique. Lancez plutôt les commandes suivantes, puis rejoignez la partie avec l'adresse IP du PC :
+  ```bash
+  docker build -t dead-ops-3d-server .
+  docker run -d -p 3855:3855 dead-ops-3d-server "Nom de la partie"
+  ```
+
+Sans Docker, le jeu peut faire la même chose : `DeadOpsArcade3D --server "Nom de la partie"`.
+
 ### Pour rejoindre une partie :
 1. Les parties du réseau local apparaissent toutes seules dans **Jouer**.
 2. Cliquez sur une partie pour la rejoindre.

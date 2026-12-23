@@ -1,0 +1,9 @@
+services:
+  dead-ops-3d:
+    build: .
+    image: dead-ops-3d-server
+    command: ["Serveur Dead Ops"] # name of the game in the launcher, 20 characters at most
+    # On Linux, needed to appear in the list of games: the launchers search with a broadcast, which does not enter a normal container.
+    # On Windows and macOS, replace this line with: ports: ["3855:3855"], and join with the IP address of the PC
+    network_mode: host
+    restart: unless-stopped
