@@ -1,0 +1,144 @@
+namespace DeadOpsArcade3D;
+
+using DeadOpsArcade3D.Graphics;
+using DeadOpsArcade3D.Interfaces;
+using DeadOpsArcade3D.Interfaces.Services;
+using DeadOpsArcade3D.Models.Enums;
+using DeadOpsArcade3D.Renderables;
+using DeadOpsArcade3D.Renderables.Hud;
+using DeadOpsArcade3D.Renderables.Widgets;
+using DeadOpsArcade3D.Renderables.World;
+using DeadOpsArcade3D.Screens;
+using DeadOpsArcade3D.Services.Audio;
+using DeadOpsArcade3D.Services.Gameplay;
+using static Raylib_cs.Raylib;
+
+/// <summary>
+///     Shows one screen after the other in the same window. Used by the PC version and by the web version,
+///     which only differ by the services they give
+/// </summary>
+public class GameApplication
+{
+    private readonly ISettingsService _settings;
+    private readonly INicknameService _nickname;
+    private readonly IDisplayService _display;
+    private readonly IMapService _map;
+    private readonly IClientService _client;
+    private readonly IServerService? _server;
+    private readonly IDiscoveryService? _discovery;
+    private readonly string _address;
+    private IScreen? _screen;
+
+    /// <summary>Creates the application. The window is opened by Open</summary>
+    /// <param name="settings">Settings of the player</param>
+    /// <param name="nickname">Nickname of the player</param>
+    /// <param name="display">Window and sound</param>
+    /// <param name="map">Walls of the map</param>
+    /// <param name="client">Connection to the other players</param>
+    /// <param name="server">Hosts games, null in a browser</param>
+    /// <param name="discovery">Finds games, null in a browser</param>
+    /// <param name="address">Address of the host, if it is already known</param>
+    public GameApplication(ISettingsService settings, INicknameService nickname, IDisplayService display, IMapService map,
+        IClientService client, IServerService? server = null, IDiscoveryService? discovery = null, string address = "")
+    {
+        _settings = settings;
+        _nickname = nickname;
+        _display = display;
+        _map = map;
+        _client = client;
+        _server = server;
+        _discovery = discovery;
+        _address = address;
+    }
+
+    /// <summary>True if the server must keep running after the window is closed</summary>
+    public bool IsServerOnly { get; private set; }
+
+    /// <summary>Opens the window on the first screen</summary>
+    public void Open()
+    {
+        _settings.Load();
+        _display.Open();
+        SetExitKey(KeyboardKey.Null); // each screen decides what Escape does
+        _screen = CreateNickname();
+    }
+
+    /// <summary>Runs one frame of the current screen</summary>
+    /// <returns>False once the player has left the program</returns>
+    public bool RunFrame()
+    {
+        if (_screen?.RunFrame() is not { } next) return _screen != null;
+
+        IScreen previous = _screen;
+        previous.Unload();
+        // A web page cannot close itself: goes back to the start instead
+        if (next == NextScreen.Quit && !_display.HasWindow)
+            _screen = previous is NicknameScreen ? CreateNickname() : CreateLauncher("");
+        else
+            _screen = next switch
+            {
+                NextScreen.Game => CreateGame(),
+                NextScreen.Launcher => CreateLauncher(previous is GameScreen ? "L'hôte a quitté la partie" : ""),
+                _ => null
+            };
+        IsServerOnly = next == NextScreen.ServerOnly;
+        return _screen != null;
+    }
+
+    /// <summary>Saves the settings and closes the window</summary>
+    public void Close()
+    {
+        _display.Close();
+    }
+
+    private IScreen CreateNickname()
+    {
+        return new NicknameScreen(_nickname, _display);
+    }
+
+    private IScreen CreateLauncher(string message)
+    {
+        Psx psx = new(_settings, new MapService()); // no map in the launcher
+        SkinSelector skinSelector = new(_settings, psx, new CharacterModels(psx));
+        SettingsMenu settingsMenu = new(_settings, _display, "Retour");
+        return new LauncherScreen(_display, _nickname, _client, _server, _discovery, settingsMenu, skinSelector, message, _address);
+    }
+
+    /// <summary>Every game starts with new objects, so nothing is left from the previous one</summary>
+    private IScreen CreateGame()
+    {
+        ILocalPlayerService localPlayer = new LocalPlayerService(_map, _nickname, _settings);
+        IBulletService bullets = new BulletService(_map, localPlayer);
+        IRemotePlayerService remotePlayers = new RemotePlayerService(bullets);
+        IWeaponService weapon = new WeaponService(localPlayer, bullets, _client);
+        IGameplayService gameplay = new GameplayService(_client, localPlayer, remotePlayers, weapon, bullets);
+        ISoundService sound = new SoundService(bullets, localPlayer);
+
+        Psx psx = new(_settings, _map);
+        Lighting lighting = new(_map, psx);
+        Visibility visibility = new(_map);
+        PauseMenuRenderable menu = new(new SettingsMenu(_settings, _display, "Reprendre", "Quitter"), _display);
+
+        // Players first: the walls behind them are then skipped
+        IRenderable[] world =
+        {
+            new PlayerRenderable(remotePlayers, new CharacterModels(psx), lighting, visibility),
+            new BulletRenderable(bullets, psx, lighting, visibility),
+            new MapRenderable(_map, psx, lighting, visibility),
+            new LedRenderable(psx, lighting)
+        };
+        IRenderable[] hud =
+        {
+            new CrosshairRenderable(),
+            new MiniMapRenderable(localPlayer),
+            new HealthAndAmmoRenderable(localPlayer, _settings),
+            new PlayerListRenderable(localPlayer, remotePlayers, _settings),
+            menu,
+            new DebugInfoRenderable(localPlayer, _settings)
+        };
+        GameRenderer renderer = new(_settings, localPlayer, psx, lighting, visibility, world,
+            new WeaponRenderable(weapon, localPlayer, psx, lighting), hud);
+
+        return new GameScreen(_display, _settings, _client, _map, localPlayer, gameplay, sound, renderer, menu);
+    }
+}

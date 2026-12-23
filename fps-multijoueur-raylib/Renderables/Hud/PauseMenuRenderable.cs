@@ -1,6 +1,7 @@
 namespace DeadOpsArcade3D.Renderables.Hud;
 
 using DeadOpsArcade3D.Interfaces;
+using DeadOpsArcade3D.Interfaces.Services;
 using DeadOpsArcade3D.Models.Entities;
 using DeadOpsArcade3D.Renderables.Widgets;
 using static Raylib_cs.Raylib;
@@ -9,11 +10,14 @@ using static Raylib_cs.Raylib;
 public class PauseMenuRenderable : IRenderable
 {
     private readonly SettingsMenu _menu;
+    private readonly IDisplayService _display;
 
     /// <summary>Creates a closed menu</summary>
     /// <param name="menu">Menu whose buttons are "resume" then "quit"</param>
-    public PauseMenuRenderable(SettingsMenu menu)
+    /// <param name="display">Tells when the mouse is lost</param>
+    public PauseMenuRenderable(SettingsMenu menu, IDisplayService display)
     {
+        _display = display;
         _menu = menu;
     }
 
@@ -31,9 +35,12 @@ public class PauseMenuRenderable : IRenderable
     /// <summary>Opens or closes the menu when Escape is pressed. Call once per frame</summary>
     public void ReadKeyboard()
     {
-        if (!IsKeyPressed(KeyboardKey.Escape) || _menu.IsWaitingForKey) return;
-        if (IsOpen) Close();
-        else Open();
+        if (_display.IsMouseLost && !IsOpen) Open();
+        else if (IsKeyPressed(KeyboardKey.Escape) && !_menu.IsWaitingForKey)
+        {
+            if (IsOpen) Close();
+            else Open();
+        }
     }
 
     /// <inheritdoc />

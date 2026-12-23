@@ -1,6 +1,7 @@
 namespace DeadOpsArcade3D.Graphics;
 
 using System.Numerics;
+using DeadOpsArcade3D.Helpers;
 using DeadOpsArcade3D.Interfaces.Services;
 using DeadOpsArcade3D.Models.Entities;
 using DeadOpsArcade3D.Services.Gameplay;
@@ -134,7 +135,7 @@ public class Lighting
     {
         int l = _map.Width * PER_CELL, h = _map.Depth * PER_CELL;
         _grid = new Vector3[l, h];
-        Parallel.For(0, l, x =>
+        ParallelHelper.For(l, x =>
         {
             for (int y = 0; y < h; y++)
             {

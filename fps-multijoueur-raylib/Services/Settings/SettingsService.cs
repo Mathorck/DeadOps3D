@@ -1,7 +1,6 @@
 namespace DeadOpsArcade3D.Services.Settings;
 
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using DeadOpsArcade3D.Interfaces.Services;
 using DeadOpsArcade3D.Models.Settings;
 
@@ -9,12 +8,6 @@ using DeadOpsArcade3D.Models.Settings;
 public class SettingsService : ISettingsService
 {
     private const string FILE = "settings.json";
-
-    private static readonly JsonSerializerOptions _json = new()
-    {
-        WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() }
-    };
 
     /// <inheritdoc />
     public GameSettings Current { get; private set; } = new();
@@ -25,7 +18,7 @@ public class SettingsService : ISettingsService
         try
         {
             if (!File.Exists(FILE)) return;
-            Current = JsonSerializer.Deserialize<GameSettings>(File.ReadAllText(FILE), _json) ?? new GameSettings();
+            Current = JsonSerializer.Deserialize(File.ReadAllText(FILE), SettingsJsonContext.Default.GameSettings) ?? new GameSettings();
             Current.Repair();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
@@ -39,7 +32,7 @@ public class SettingsService : ISettingsService
     {
         try
         {
-            File.WriteAllText(FILE, JsonSerializer.Serialize(Current, _json));
+            File.WriteAllText(FILE, JsonSerializer.Serialize(Current, SettingsJsonContext.Default.GameSettings));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

@@ -1,0 +1,21 @@
+name: Web wip
+on:
+  push:
+    branches: ["claude/web-wip"]
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet workload install wasm-tools
+      - name: Build
+        run: |
+          set +e
+          time dotnet publish web/DeadOpsArcade3D.Web.csproj -c Release > build.txt 2>&1; code=$?
+          grep -E 'error|warning|Elapsed' build.txt | sort -u | head -40; tail -15 build.txt
+          find web/bin -name index.html; find web/bin -name AppBundle -exec du -sh {} \;
+          exit $code
+      - name: List
+        run: cd $(dirname $(find web/bin -name index.html | head -1)) && find . -type f -size +200k -exec ls -la {} \; | head -30; ls; ls _framework | head -60

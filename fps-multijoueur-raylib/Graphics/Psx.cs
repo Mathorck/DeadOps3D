@@ -59,6 +59,11 @@ public class Psx
 
     #region Shaders
 
+    // A browser uses OpenGL ES: the same language, but the precision must be given
+    private static string Header => OperatingSystem.IsBrowser()
+        ? "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n"
+        : "#version 330\n";
+
     private const string VERTEX = @"
 in vec3 vertexPosition;
 in vec2 vertexTexCoord;
@@ -171,7 +176,18 @@ void main()
     finalColor = vec4(mix(base.rgb * light, fogColor + light * 0.13, total), base.a);
 }";
 
-    private const string SCREEN = @"#version 330
+    private const string SCREEN_VERTEX = @"
+in vec3 vertexPosition;
+in vec2 vertexTexCoord;
+uniform mat4 mvp;
+out vec2 fragTexCoord;
+void main()
+{
+    fragTexCoord = vertexTexCoord;
+    gl_Position = mvp * vec4(vertexPosition, 1.0);
+}";
+
+    private const string SCREEN = @"
 in vec2 fragTexCoord;
 uniform sampler2D texture0;
 uniform vec2 resolution;
@@ -201,14 +217,14 @@ void main()
         _shaders = new[] { MapShader, ObjectShader, CharacterShader }
             .Select(shader => (shader, _uniformNames.Select(name => GetShaderLocation(shader, name)).ToArray())).ToArray();
 
-        _screenShader = LoadShaderFromMemory(null!, SCREEN);
+        _screenShader = LoadShaderFromMemory(Header + SCREEN_VERTEX, Header + SCREEN);
         _locResolution = GetShaderLocation(_screenShader, "resolution");
         _locPs1Colors = GetShaderLocation(_screenShader, "ps1Colors");
     }
 
     private static Shader Compile(string options)
     {
-        return LoadShaderFromMemory("#version 330\n" + options + VERTEX, "#version 330\n" + options + FRAGMENT);
+        return LoadShaderFromMemory(Header + options + VERTEX, Header + options + FRAGMENT);
     }
 
     /// <summary>Frees the shaders</summary>
