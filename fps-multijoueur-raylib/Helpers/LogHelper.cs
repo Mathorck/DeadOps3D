@@ -1,26 +1,24 @@
-namespace DeadOpsArcade3D.Services.Logging;
+namespace DeadOpsArcade3D.Helpers;
 
-using DeadOpsArcade3D.Interfaces.Services;
-
-/// <inheritdoc />
-public class LogService : ILogService
+/// <summary>Writes messages to the console. Never give it personal data, such as an IP address</summary>
+public static class LogHelper
 {
     private const string FILE = "Errorlog.txt";
 
-    /// <inheritdoc />
-    public void Success(string message)
+    /// <summary>Something worked</summary>
+    public static void Success(string message)
     {
         Write(message, ConsoleColor.Green);
     }
 
-    /// <inheritdoc />
-    public void Warning(string message)
+    /// <summary>Something to know about</summary>
+    public static void Warning(string message)
     {
         Write(message, ConsoleColor.Yellow);
     }
 
-    /// <inheritdoc />
-    public void Error(string message)
+    /// <summary>Something failed. Also written to Errorlog.txt</summary>
+    public static void Error(string message)
     {
         Write(message, ConsoleColor.Red);
         try

@@ -11,7 +11,6 @@ using DeadOpsArcade3D.Renderables.World;
 using DeadOpsArcade3D.Screens;
 using DeadOpsArcade3D.Services.Audio;
 using DeadOpsArcade3D.Services.Gameplay;
-using DeadOpsArcade3D.Services.Logging;
 using DeadOpsArcade3D.Services.Network;
 using DeadOpsArcade3D.Services.Settings;
 using static Raylib_cs.Raylib;
@@ -30,11 +29,10 @@ internal class Program
 
     private Program()
     {
-        ILogService log = new LogService();
         _display = new DisplayService(_settings);
-        _discovery = new DiscoveryService(log);
-        _server = new ServerService(log, _discovery);
-        _client = new ClientService(log);
+        _discovery = new DiscoveryService();
+        _server = new ServerService(_discovery);
+        _client = new ClientService();
     }
 
     private static void Main()

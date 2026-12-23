@@ -3,6 +3,7 @@ namespace DeadOpsArcade3D.Services.Network;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using DeadOpsArcade3D.Helpers;
 using DeadOpsArcade3D.Interfaces.Services;
 using DeadOpsArcade3D.Models.Settings;
 
@@ -23,14 +24,6 @@ public class DiscoveryService : IDiscoveryService
     /// <summary>Start of every reply</summary>
     internal static readonly string ReplyPrefix = $"DEADOPS!|{VERSION}|";
 
-    private readonly ILogService _log;
-
-    /// <summary>Creates the service</summary>
-    public DiscoveryService(ILogService log)
-    {
-        _log = log;
-    }
-
     /// <inheritdoc />
     public void Announce(string name, int gamePort, Func<int> playerCount)
     {
@@ -42,7 +35,7 @@ public class DiscoveryService : IDiscoveryService
         catch (SocketException e)
         {
             // The game still works: players just have to type the IP address
-            _log.Error($"The server will not show up in the list: {e.SocketErrorCode}");
+            LogHelper.Error($"The server will not show up in the list: {e.SocketErrorCode}");
             return;
         }
 

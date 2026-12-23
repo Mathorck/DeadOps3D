@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Net.Sockets;
 using System.Numerics;
 using System.Text;
+using DeadOpsArcade3D.Helpers;
 using DeadOpsArcade3D.Interfaces.Services;
 using DeadOpsArcade3D.Models.Dtos;
 using DeadOpsArcade3D.Models.Entities;
@@ -25,18 +26,11 @@ public class ClientService : IClientService
 
     private static readonly char[] _separators = { ',', ';', '\n', '\r' };
 
-    private readonly ILogService _log;
     private readonly ConcurrentQueue<DtoPlayerState[]> _received = new();
     private readonly StringBuilder _message = new();
     private volatile TcpClient? _client; // null if not connected
     private StreamWriter? _output;
     private bool _sendFire;
-
-    /// <summary>Creates a client that is not connected yet</summary>
-    public ClientService(ILogService log)
-    {
-        _log = log;
-    }
 
     /// <inheritdoc />
     public bool IsConnected => _client != null;
@@ -45,7 +39,7 @@ public class ClientService : IClientService
     public async Task<bool> Connect(string host, int port)
     {
         Disconnect();
-        _log.Warning("Starting client ...");
+        LogHelper.Warning("Starting client ...");
         TcpClient client = new() { NoDelay = true };
         try
         {
@@ -56,10 +50,10 @@ public class ClientService : IClientService
         {
             client.Dispose();
             // Only the kind of error: the message contains the IP address
-            _log.Error($"Failed to connect: {(e is SocketException s ? s.SocketErrorCode : e.GetType().Name)}");
+            LogHelper.Error($"Failed to connect: {(e is SocketException s ? s.SocketErrorCode : e.GetType().Name)}");
             return false;
         }
-        _log.Success("Connected to the server");
+        LogHelper.Success("Connected to the server");
         client.GetStream().ReadTimeout = SILENCE_TIMEOUT_MS;
         _received.Clear(); // nothing must be left from the previous game
         _sendFire = false;
@@ -122,7 +116,7 @@ public class ClientService : IClientService
         catch (Exception e) when (e is IOException or ObjectDisposedException)
         {
         }
-        _log.Warning("Disconnected from the server");
+        LogHelper.Warning("Disconnected from the server");
         if (_client == client) _client = null; // unless another connection has replaced this one
     }
 

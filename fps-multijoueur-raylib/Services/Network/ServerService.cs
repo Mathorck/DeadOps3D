@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using DeadOpsArcade3D.Helpers;
 using DeadOpsArcade3D.Interfaces.Services;
 
 /// <summary>The server: receives the state of each player and sends it to all the others</summary>
@@ -14,14 +15,12 @@ public class ServerService : IServerService
     private const int FIRED_FIELD = 7;
 
     private readonly ConcurrentDictionary<int, Connection> _players = new();
-    private readonly ILogService _log;
     private readonly IDiscoveryService _discovery;
     private int _clientCounter;
 
     /// <summary>Creates a stopped server</summary>
-    public ServerService(ILogService log, IDiscoveryService discovery)
+    public ServerService(IDiscoveryService discovery)
     {
-        _log = log;
         _discovery = discovery;
     }
 
@@ -30,7 +29,7 @@ public class ServerService : IServerService
     {
         TcpListener server = new(IPAddress.Any, port);
         server.Start();
-        _log.Success("Server started on port " + port);
+        LogHelper.Success("Server started on port " + port);
 
         new Thread(() => AcceptClients(server)) { IsBackground = true }.Start();
         new Thread(Broadcast) { IsBackground = true }.Start();
@@ -46,7 +45,7 @@ public class ServerService : IServerService
             int id = _clientCounter++;
             Connection player = new(client);
             _players[id] = player;
-            _log.Success("New client connected: " + id);
+            LogHelper.Success("New client connected: " + id);
             new Thread(() => HandleClient(id, player)) { IsBackground = true }.Start();
         }
     }
@@ -71,7 +70,7 @@ public class ServerService : IServerService
         catch (Exception e) when (e is IOException or ObjectDisposedException)
         {
         }
-        _log.Warning("Client disconnected: " + id);
+        LogHelper.Warning("Client disconnected: " + id);
         _players.TryRemove(id, out _);
         player.Client.Dispose();
     }
