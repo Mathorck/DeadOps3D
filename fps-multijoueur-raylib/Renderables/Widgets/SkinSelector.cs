@@ -72,7 +72,6 @@ public class SkinSelector : IWidget
             PlayerSkin.Robot => "Robot",
             PlayerSkin.Astronaut => "Astronaute",
             PlayerSkin.Octopus => "Pieuvre",
-            PlayerSkin.Costaud => "Le Costaud",
             _ => skin.ToString()
         };
     }

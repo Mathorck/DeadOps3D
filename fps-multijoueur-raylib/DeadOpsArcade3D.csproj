@@ -181,9 +181,6 @@
         <None Update="ressources\model3d\character\astronaut.glb">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
-        <None Update="ressources\model3d\character\costaud.glb">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </None>
         <None Update="ressources\model3d\character\octopus.glb">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
