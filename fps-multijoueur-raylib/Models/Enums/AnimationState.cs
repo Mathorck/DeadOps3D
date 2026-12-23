@@ -1,6 +1,6 @@
 namespace DeadOpsArcade3D.Models.Enums;
 
-/// <summary>Animations of the characters, in the same order as in their .glb files</summary>
+/// <summary>Animations of the characters, in the same order as in their .glb files. The weapon is part of the models</summary>
 public enum AnimationState
 {
     /// <summary>Dance emote</summary>
@@ -18,7 +18,7 @@ public enum AnimationState
     /// <summary>Shakes the head</summary>
     No,
 
-    /// <summary>Punches, also used when shooting</summary>
+    /// <summary>Shoots, with the recoil of the weapon. Longer than the second it is shown, so it never repeats</summary>
     Punch,
 
     /// <summary>Runs</summary>
