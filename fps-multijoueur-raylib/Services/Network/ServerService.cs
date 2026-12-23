@@ -141,7 +141,7 @@ public class ServerService : IServerService
             {
                 IPEndPoint sender = new(IPAddress.Any, 0);
                 byte[] data = udp.Receive(ref sender);
-                if (data.Length <= ClientMessage.MAX_SIZE) _game.ReceiveDatagram(Encoding.UTF8.GetString(data), sender);
+                _game.ReceiveDatagram(data, sender);
             }
             catch (SocketException)
             {

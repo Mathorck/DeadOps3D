@@ -14,8 +14,8 @@ internal sealed class SendQueue
     // The system keeps some data itself: a message only waits that long if nobody reads
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(10);
 
-    private readonly Queue<string> _waiting = new(); // also the lock of the two booleans
-    private readonly Func<string, Task> _send;
+    private readonly Queue<Message> _waiting = new(); // also the lock of the two booleans
+    private readonly Func<Message, Task> _send;
     private readonly Action _close;
     private bool _isSending;
     private bool _isClosed;
@@ -23,7 +23,7 @@ internal sealed class SendQueue
     /// <summary>Creates an empty queue</summary>
     /// <param name="send">Sends one message</param>
     /// <param name="close">Closes the connection, called if sending fails</param>
-    public SendQueue(Func<string, Task> send, Action close)
+    public SendQueue(Func<Message, Task> send, Action close)
     {
         _send = send;
         _close = close;
@@ -39,7 +39,7 @@ internal sealed class SendQueue
     }
 
     /// <summary>Sends a message after the previous ones</summary>
-    public void Add(string message)
+    public void Add(Message message)
     {
         lock (_waiting)
         {
@@ -62,11 +62,11 @@ internal sealed class SendQueue
         {
             while (true)
             {
-                string? message;
+                Message message;
                 lock (_waiting)
                 {
                     _isSending = _waiting.TryDequeue(out message);
-                    if (message == null) return;
+                    if (!_isSending) return;
                 }
                 await _send(message).WaitAsync(_timeout);
             }

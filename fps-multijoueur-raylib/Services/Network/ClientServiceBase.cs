@@ -26,11 +26,12 @@ public abstract class ClientServiceBase : IClientService
     // The PC version receives in other threads: this queue is also the lock of the fields below
     private readonly Queue<IServerMessage> _received = new();
     private readonly Dictionary<int, int> _sequences = new(); // of the last state of each player
-    private string? _token;
+    private ulong? _token;
     private long _lastMessage, _lastDatagram;
 
     // Only used by the game
     private SendQueue? _output;
+    private readonly byte[] _move = new byte[MovementFormat.TOKEN_SIZE + MovementFormat.MOVE_SIZE]; // used again for each one
     private int _sequence;
     private long _lastSend;
 
@@ -73,7 +74,7 @@ public abstract class ClientServiceBase : IClientService
         if (!IsConnected || _output == null) return;
 
         long now = Environment.TickCount64;
-        string? token;
+        ulong? token;
         bool isSilent, hears;
         lock (_received)
         {
@@ -90,15 +91,20 @@ public abstract class ClientServiceBase : IClientService
             return;
         }
 
-        string message = ClientMessage.State(player, ++_sequence, hears);
-        if (token != null) SendDatagram($"{token},{message}");
-        if (!hears && _output.IsEmpty) _output.Add(message); // if the network is slow, skips this one
+        Span<byte> move = _move.AsSpan(MovementFormat.TOKEN_SIZE);
+        MovementFormat.WriteMove(move, player, ++_sequence, hears);
+        if (token != null)
+        {
+            MovementFormat.WriteToken(_move, token.Value);
+            SendDatagram(_move);
+        }
+        if (!hears && _output.IsEmpty) _output.Add(new Message(move.ToArray())); // if the network is slow, skips this one
     }
 
     /// <summary>Forgets the previous game. Call it once connected, before the first Receive</summary>
     /// <param name="send">Sends one message on the main connection</param>
     /// <param name="close">Closes this connection</param>
-    protected void Open(Func<string, Task> send, Action close)
+    protected void Open(Func<Message, Task> send, Action close)
     {
         long now = Environment.TickCount64;
         lock (_received)
@@ -115,15 +121,25 @@ public abstract class ClientServiceBase : IClientService
     }
 
     /// <summary>Sends a message that can be lost. Does nothing in a browser, which has no datagrams</summary>
-    protected virtual void SendDatagram(string message)
+    protected virtual void SendDatagram(ReadOnlySpan<byte> datagram)
     {
     }
 
-    /// <summary>Call it for each message of the server, from any thread. What is not valid is ignored</summary>
-    protected void Receive(string text, bool isDatagram)
+    /// <summary>Call it for each message of the main connection, from any thread. What is not valid is ignored</summary>
+    protected void Receive(Message message)
     {
-        IServerMessage? message = ServerMessage.Read(text);
-        if (message == null || (isDatagram && message is not DtoSnapshot)) return;
+        Receive(message.Data != null ? MovementFormat.ReadSnapshot(message.Data) : ServerMessage.Read(message.Text!), false);
+    }
+
+    /// <summary>Call it for each datagram of the server, from any thread. What is not valid is ignored</summary>
+    protected void ReceiveDatagram(ReadOnlySpan<byte> datagram)
+    {
+        Receive(MovementFormat.ReadSnapshot(datagram), true);
+    }
+
+    private void Receive(IServerMessage? message, bool isDatagram)
+    {
+        if (message == null) return;
 
         lock (_received)
         {
@@ -151,6 +167,6 @@ public abstract class ClientServiceBase : IClientService
 
     private void SendEvent(string message)
     {
-        if (IsConnected) _output?.Add(message);
+        if (IsConnected) _output?.Add(new Message(message));
     }
 }

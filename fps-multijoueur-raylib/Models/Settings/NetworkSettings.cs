@@ -7,7 +7,7 @@ public static class NetworkSettings
     ///     Increase it when the format of the messages changes: different versions do not see each other.
     ///     The web version updates itself while the host may still have an old game
     /// </summary>
-    public const int PROTOCOL_VERSION = 5; // 2: skin, 3: height of the feet, 4: greeting, 5: UDP and kills
+    public const int PROTOCOL_VERSION = 6; // 2: skin, 3: height of the feet, 4: greeting, 5: UDP and kills, 6: movements in bytes
 
     /// <summary>Port of the game: TCP for the events, UDP for the movements</summary>
     public const int GAME_PORT = 3855;

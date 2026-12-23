@@ -48,9 +48,10 @@ public class RemotePlayerService : IRemotePlayerService
             player.ServerPosition = state.Position;
             player.ServerFeet = state.Feet;
             player.Angle = MathF.Atan2(state.Direction.X, state.Direction.Z);
-            // Keep our own counter, unless it drifts too far
-            if (player.Animation != state.Animation || Math.Abs((long)player.AnimationFrame - state.Frame) > 6)
-                player.AnimationFrame = state.Frame;
+            // Keep our own counter, unless it drifts too far. The one of the server goes back to 0 after 65535, ours does not
+            int drift = (short)(state.Frame - player.AnimationFrame);
+            if (player.Animation != state.Animation) player.AnimationFrame = state.Frame;
+            else if (Math.Abs(drift) > 6) player.AnimationFrame += drift;
             player.Animation = state.Animation;
         }
     }

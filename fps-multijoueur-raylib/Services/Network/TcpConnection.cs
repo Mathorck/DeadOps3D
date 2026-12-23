@@ -20,23 +20,23 @@ internal class TcpConnection : Connection
     }
 
     /// <inheritdoc />
-    public override string? Read()
+    public override Message? Read()
     {
         _line.Clear();
         while (_line.Length <= ClientMessage.MAX_SIZE)
         {
             int character = _input.Read();
             if (character < 0) return null;
-            if (character == '\n') return _line.ToString();
+            if (character == '\n') return Message.FromLine(_line.ToString());
             _line.Append((char)character);
         }
         return null;
     }
 
     /// <inheritdoc />
-    public override Task Send(string message)
+    public override Task Send(Message message)
     {
-        return _stream.WriteAsync(Encoding.UTF8.GetBytes(message + "\n")).AsTask();
+        return _stream.WriteAsync(message.ToLine()).AsTask();
     }
 
     /// <inheritdoc />

@@ -1,5 +1,6 @@
 namespace DeadOpsArcade3D.Services.Network;
 
+using System.Buffers.Binary;
 using System.Net;
 using System.Security.Cryptography;
 
@@ -20,7 +21,7 @@ internal sealed class ServerPlayer
     public int Id { get; }
 
     /// <summary>Secret of the datagrams of the player</summary>
-    public string Token { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
+    public ulong Token { get; } = BinaryPrimitives.ReadUInt64LittleEndian(RandomNumberGenerator.GetBytes(sizeof(ulong)));
 
     /// <summary>Messages to the player on the main connection</summary>
     public SendQueue Output { get; }
@@ -40,10 +41,10 @@ internal sealed class ServerPlayer
     /// <summary>Number of deaths</summary>
     public int Deaths { get; set; }
 
-    /// <summary>Last state, as written in the snapshots. Null if there is none yet</summary>
-    public string? State { get; set; }
+    /// <summary>Last state, as written in the snapshots. Means nothing if Sequence is 0</summary>
+    public byte[] State { get; } = new byte[MovementFormat.STATE_SIZE];
 
-    /// <summary>Number of the last state: the older ones are ignored</summary>
+    /// <summary>Number of the last state, 0 if there is none yet: the older ones are ignored</summary>
     public int Sequence { get; set; }
 
     /// <summary>True if the snapshots sent by UDP arrive</summary>
@@ -57,7 +58,7 @@ internal sealed class ServerPlayer
 
     /// <summary>Waits for the next message on the main connection</summary>
     /// <returns>Null once the player has left</returns>
-    public string? Read()
+    public Message? Read()
     {
         return _connection.Read();
     }
