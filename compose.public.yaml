@@ -1,0 +1,29 @@
+# Public server, meant to stay behind a reverse proxy or a Cloudflare Tunnel.
+# This file is enough: Docker downloads and builds the game from GitHub.
+#   start or update:  docker compose -f compose.public.yaml up -d --build
+#   see the players:  docker compose -f compose.public.yaml logs -f
+name: dead-ops-3d-public
+
+services:
+  server:
+    build: https://github.com/Mathorck/DeadOps3D.git#main
+    image: dead-ops-3d-server:public
+    command: ["Dead Ops en ligne"] # name of the game, 20 characters at most
+    ports:
+      - "3855:3855/tcp" # the tunnel, and the PC players of the local network
+      - "3855:3855/udp" # movements of the PC players of the local network
+    restart: unless-stopped
+
+    # Strangers can reach it: it gets no right that it does not need
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 512 # the server uses a thread for each player
+
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
