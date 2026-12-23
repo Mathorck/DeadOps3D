@@ -1,5 +1,6 @@
 namespace DeadOpsArcade3D;
 
+using System.Numerics;
 using DeadOpsArcade3D.Graphics;
 using DeadOpsArcade3D.Interfaces;
 using DeadOpsArcade3D.Interfaces.Services;
@@ -27,6 +28,7 @@ public class GameApplication
     private readonly IServerService? _server;
     private readonly IDiscoveryService? _discovery;
     private readonly string _address;
+    private readonly ITouchInputService _touch;
     private IScreen? _screen;
 
     // Shared by the screens before the game, null during a game
@@ -42,8 +44,10 @@ public class GameApplication
     /// <param name="server">Hosts games, null in a browser</param>
     /// <param name="discovery">Finds games, null in a browser</param>
     /// <param name="address">Address of the host, if it is already known</param>
+    /// <param name="touch">Receives the fingers, null if there is no touch screen</param>
     public GameApplication(ISettingsService settings, INicknameService nickname, IDisplayService display, IMapService map,
-        IClientService client, IServerService? server = null, IDiscoveryService? discovery = null, string address = "")
+        IClientService client, IServerService? server = null, IDiscoveryService? discovery = null, string address = "",
+        ITouchInputService? touch = null)
     {
         _settings = settings;
         _nickname = nickname;
@@ -53,6 +57,7 @@ public class GameApplication
         _server = server;
         _discovery = discovery;
         _address = address;
+        _touch = touch ?? new TouchInputService();
     }
 
     /// <summary>True if the server must keep running after the window is closed</summary>
@@ -94,6 +99,12 @@ public class GameApplication
     public void Close()
     {
         _display.Close();
+    }
+
+    /// <summary>Text field under a point of the current screen, null if there is none</summary>
+    public TextField? FindTextField(Vector2 point)
+    {
+        return _screen?.FindTextField(point);
     }
 
     private IScreen CreateNickname()
@@ -153,10 +164,11 @@ public class GameApplication
             new LedRenderable(psx, lighting)
         };
         MiniMapRenderable miniMap = new(localPlayer);
-        PlayerListRenderable playerList = new(localPlayer, remotePlayers, _settings);
+        PlayerListRenderable playerList = new(localPlayer, remotePlayers, _settings, _touch);
         IRenderable[] hud =
         {
             new CrosshairRenderable(),
+            new TouchControlsRenderable(_touch),
             miniMap,
             new HealthAndAmmoRenderable(localPlayer, _settings),
             new KillFeedRenderable(killFeed, miniMap, playerList),
@@ -168,6 +180,6 @@ public class GameApplication
         GameRenderer renderer = new(_settings, localPlayer, psx, lighting, visibility, world,
             new WeaponRenderable(weapon, localPlayer, psx, lighting), hud);
 
-        return new GameScreen(_display, _settings, _client, _map, localPlayer, gameplay, emotes, sound, renderer, menu);
+        return new GameScreen(_display, _settings, _client, _map, localPlayer, gameplay, emotes, sound, renderer, menu, _touch);
     }
 }

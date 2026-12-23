@@ -19,6 +19,7 @@ using static Raylib_cs.Raylib;
 public class GameScreen : IScreen
 {
     private const int LOADING_FRAMES = 2;
+    private const float TOUCH_SPEED = 0.5f; // degrees per unit of the touch layout: a third of the height is a quarter turn by default
 
     private readonly IDisplayService _display;
     private readonly ISettingsService _settings;
@@ -30,13 +31,14 @@ public class GameScreen : IScreen
     private readonly ISoundService _sound;
     private readonly GameRenderer _renderer;
     private readonly PauseMenuRenderable _menu;
+    private readonly ITouchInputService _touch;
     private PlayerInput _input;
     private float _accumulator;
     private int _loadingFrames;
 
     /// <summary>Creates a game. The player must already be connected to a server</summary>
     public GameScreen(IDisplayService display, ISettingsService settings, IClientService client, IMapService map, ILocalPlayerService localPlayer,
-        IGameplayService gameplay, IEmoteService emotes, ISoundService sound, GameRenderer renderer, PauseMenuRenderable menu)
+        IGameplayService gameplay, IEmoteService emotes, ISoundService sound, GameRenderer renderer, PauseMenuRenderable menu, ITouchInputService touch)
     {
         _display = display;
         _settings = settings;
@@ -48,6 +50,7 @@ public class GameScreen : IScreen
         _sound = sound;
         _renderer = renderer;
         _menu = menu;
+        _touch = touch;
     }
 
     /// <inheritdoc />
@@ -83,6 +86,7 @@ public class GameScreen : IScreen
     public void Unload()
     {
         _client.Disconnect();
+        _touch.IsActive = false;
         if (IsCursorHidden()) EnableCursor(); // already visible if the menu was open
         _sound.Unload();
         _renderer.Unload();
@@ -93,17 +97,25 @@ public class GameScreen : IScreen
         _map.Load(MapFile.ReadWalls());
         _renderer.Load();
         _sound.Load();
-        DisableCursor();
+        if (!_display.IsTouch) DisableCursor();
     }
 
     private void ReadInput()
     {
         _display.Update();
         _menu.ReadKeyboard();
+        if (_touch.TakeMenuRequest()) _menu.Open();
+        _touch.IsActive = _display.IsTouch && !_menu.IsOpen;
         if (_menu.IsOpen)
         {
             _input = new PlayerInput();
             _emotes.Cancel();
+            return;
+        }
+
+        if (_display.IsTouch)
+        {
+            ReadTouch();
             return;
         }
 
@@ -126,6 +138,22 @@ public class GameScreen : IScreen
         _input.Jump |= IsKeyPressed(keys[GameAction.Jump].Key);
         _input.Fire |= !_emotes.IsOpen && IsMouseButtonPressed(MouseButton.Left);
         _input.Reload |= IsKeyPressed(keys[GameAction.Reload].Key);
+    }
+
+    /// <summary>The first finger also moves the mouse of Raylib, which is therefore ignored here</summary>
+    private void ReadTouch()
+    {
+        GameSettings settings = _settings.Current;
+        _touch.Resize(GetScreenWidth(), GetScreenHeight());
+        Vector2 look = _touch.Read(ref _input) * settings.Sensitivity * TOUCH_SPEED;
+        _localPlayer.Look(look.X, settings.InvertMouse ? -look.Y : look.Y);
+
+        if (_touch.EmoteDrag is { } drag)
+        {
+            if (!_emotes.IsOpen) _emotes.Open();
+            _emotes.PointAt(drag);
+        }
+        else if (_emotes.IsOpen) _emotes.Close(); // plays the selected emote
     }
 
     private void ReadEmotes(KeyboardKey wheelKey)

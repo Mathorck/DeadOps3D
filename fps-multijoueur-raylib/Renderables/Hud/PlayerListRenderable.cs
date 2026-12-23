@@ -22,19 +22,21 @@ public class PlayerListRenderable : IRenderable
     private readonly LocalPlayer _localPlayer;
     private readonly IRemotePlayerService _remotePlayers;
     private readonly ISettingsService _settings;
+    private readonly ITouchInputService _touch;
     private readonly List<(string Name, int Kills, int Deaths, bool IsLocal)> _rows = new();
     private readonly CachedText<int> _count = new(count => count == 1 ? "1 joueur" : $"{count} joueurs");
 
     /// <summary>Creates the list</summary>
-    public PlayerListRenderable(ILocalPlayerService localPlayer, IRemotePlayerService remotePlayers, ISettingsService settings)
+    public PlayerListRenderable(ILocalPlayerService localPlayer, IRemotePlayerService remotePlayers, ISettingsService settings, ITouchInputService touch)
     {
         _localPlayer = localPlayer.Player;
         _remotePlayers = remotePlayers;
         _settings = settings;
+        _touch = touch;
     }
 
-    /// <summary>True while the key is held</summary>
-    public bool IsShown => IsKeyDown(_settings.Current.Keys[GameAction.PlayerList].Key);
+    /// <summary>True while the key or the button is held</summary>
+    public bool IsShown => _touch.IsPlayerListRequested || IsKeyDown(_settings.Current.Keys[GameAction.PlayerList].Key);
 
     /// <inheritdoc />
     public void Load()

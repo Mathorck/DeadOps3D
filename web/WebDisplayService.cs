@@ -7,7 +7,7 @@ using static Raylib_cs.Raylib;
 public class WebDisplayService : IDisplayService
 {
     private readonly ISettingsService _settings;
-    private int _width, _height;
+    private readonly int _width, _height;
 
     /// <summary>Creates the service</summary>
     /// <param name="settings">Volume of the sound</param>
@@ -31,6 +31,9 @@ public class WebDisplayService : IDisplayService
 
     /// <inheritdoc />
     public bool IsTouch { get; init; }
+
+    /// <inheritdoc />
+    public bool IsNetworkBlocked { get; init; }
 
     /// <inheritdoc />
     public void Open()
@@ -61,9 +64,6 @@ public class WebDisplayService : IDisplayService
     /// <summary>Follows the size of the page</summary>
     public void Resize(int width, int height)
     {
-        if (width == _width && height == _height) return;
-        _width = width;
-        _height = height;
         SetWindowSize(width, height);
     }
 }
