@@ -29,7 +29,7 @@ internal class Program
         ISettingsService settings = new SettingsService();
         IDiscoveryService discovery = new DiscoveryService();
         GameApplication game = new(settings, new NicknameService(), new DisplayService(settings), new MapService(),
-            new ClientService(), new ServerService(discovery), discovery);
+            new PcClientService(), new ServerService(discovery), discovery);
 
         game.Open();
         while (game.RunFrame())

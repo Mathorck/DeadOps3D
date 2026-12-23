@@ -69,6 +69,9 @@ Sans Docker, le jeu peut faire la même chose : `DeadOpsArcade3D --server "Nom d
 
 Si une partie n'apparaît pas, entrez l'adresse IP de l'hôte en bas de la page **Jouer**, puis cliquez sur **Rejoindre**.
 
+### Pour jouer sur le serveur principal :
+Dans **Jouer**, cliquez sur **Rejoindre le serveur principal**. Il fonctionne depuis n'importe où, sur PC comme dans un navigateur, iPhone et Firefox compris. Son adresse est dans `NetworkSettings.ONLINE_HOST`.
+
 ### Pour jouer dans un navigateur :
 1. Sur le PC qui héberge, allez dans **Héberger** et cliquez sur **Copier le lien**, puis envoyez ce lien aux joueurs.
 2. Ouvrez le lien dans **Chrome** ou **Edge**, sur le même réseau que l'hôte.
@@ -83,7 +86,7 @@ La version web affiche des commandes tactiles. Tenez l'appareil à l'horizontale
 - **À droite** : glissez le doigt pour tourner la caméra, même depuis le bouton **Tirer**.
 - **Accroupi** reste actif jusqu'au prochain appui. Gardez le doigt sur **Scores** pour voir la liste, et sur **Emotes** pour choisir une emote.
 
-Il faut un appareil **Android**. Sur iPhone et iPad, les navigateurs interdisent à un site sécurisé de se connecter à un PC du réseau local.
+Pour rejoindre un PC du réseau local, il faut un appareil **Android** : sur iPhone et iPad, les navigateurs l'interdisent. Le serveur principal, lui, marche partout.
 
 ### Scores et emotes
 - Gardez **Tab** pour voir les éliminations et les morts de chaque joueur.

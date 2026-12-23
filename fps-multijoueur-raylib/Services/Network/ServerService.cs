@@ -14,12 +14,14 @@ public class ServerService : IServerService
     private const int SENDS_PER_SECOND = 30;
     private const int GREETING_TIMEOUT_MS = 5000;
     private const int MAX_REQUEST_SIZE = 8192;
+    private const int MAX_CONNECTIONS = 32; // each one uses a thread, and strangers can reach an online server
 
     // Small, to notice quickly that a player does not read any more, for example a PC that was unplugged
     private const int SEND_BUFFER_SIZE = 32 * 1024;
 
     private readonly ServerGame _game = new();
     private readonly IDiscoveryService _discovery;
+    private int _connectionCount;
 
     /// <summary>Creates a stopped server</summary>
     public ServerService(IDiscoveryService discovery)
@@ -48,6 +50,12 @@ public class ServerService : IServerService
             try
             {
                 TcpClient client = server.AcceptTcpClient();
+                if (Interlocked.Increment(ref _connectionCount) > MAX_CONNECTIONS)
+                {
+                    Interlocked.Decrement(ref _connectionCount);
+                    client.Dispose();
+                    continue;
+                }
                 new Thread(() => Welcome(client)) { IsBackground = true }.Start();
             }
             catch (SocketException)
@@ -77,6 +85,7 @@ public class ServerService : IServerService
 
         if (player == null) client.Dispose();
         else Listen(player);
+        Interlocked.Decrement(ref _connectionCount);
     }
 
     private static List<string> ReadHeaders(NetworkStream stream)

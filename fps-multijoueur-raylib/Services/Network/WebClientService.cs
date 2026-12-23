@@ -5,7 +5,7 @@ using System.Text;
 using DeadOpsArcade3D.Helpers;
 using DeadOpsArcade3D.Models.Settings;
 
-/// <summary>Connection of the web version to the PC that hosts the game. Never uses a thread: a browser has only one</summary>
+/// <summary>Connection by WebSocket: the web version, and the PC version on the online server. Never uses a thread: a browser has only one</summary>
 public class WebClientService : ClientServiceBase
 {
     // The browser first asks the player for the permission to reach the local network
@@ -25,7 +25,7 @@ public class WebClientService : ClientServiceBase
         try
         {
             using CancellationTokenSource timeout = new(_connectionTimeout);
-            await socket.ConnectAsync(new Uri($"ws://{host}:{port}{NetworkSettings.WebPath}"), timeout.Token);
+            await socket.ConnectAsync(GetAddress(host, port), timeout.Token);
         }
         catch (Exception e) when (e is WebSocketException or UriFormatException or OperationCanceledException)
         {
@@ -46,6 +46,11 @@ public class WebClientService : ClientServiceBase
     public override void Disconnect()
     {
         if (_socket != null) Close(_socket);
+    }
+
+    private static Uri GetAddress(string host, int port)
+    {
+        return new Uri(NetworkHelper.IsOnline(host) ? $"wss://{host}{NetworkSettings.WebPath}" : $"ws://{host}:{port}{NetworkSettings.WebPath}");
     }
 
     private void Close(ClientWebSocket socket)

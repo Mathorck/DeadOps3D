@@ -39,6 +39,7 @@ public class LauncherScreen : IScreen
 
     private readonly TextField _address = new("Adresse IP", MAX_ADDRESS_LENGTH, _playColor, character => character > ' ');
     private readonly Button _join = new("Rejoindre", _playColor);
+    private readonly Button _joinMain = new("Rejoindre le serveur principal", _playColor);
     private int _firstServer;
 
     private readonly TextField _serverName;
@@ -99,6 +100,8 @@ public class LauncherScreen : IScreen
 
     /// <summary>True in a browser, which can neither host a game nor find one by itself</summary>
     private bool IsWeb => _server == null;
+
+    private bool IsOnline => _connectionHost == NetworkSettings.ONLINE_HOST;
 
     /// <inheritdoc />
     public NextScreen? RunFrame()
@@ -178,12 +181,12 @@ public class LauncherScreen : IScreen
         float unit = UiLayout.Unit;
         Rectangle panel = UiLayout.Panel;
         UiLayout.DrawCutRectangle(panel, 3 * unit, UiColors.Panel);
-        string text = $"Connexion à {_connectionHost}...";
+        string text = IsOnline ? "Connexion au serveur principal..." : $"Connexion à {_connectionHost}...";
         UiText.DrawCentered(text, panel, UiText.Fit(text, HEADING_SIZE * unit, panel.Width - 6 * unit), UiColors.Text);
         if (!_connection!.IsCompleted) return;
 
         if (_connection.IsCompletedSuccessfully && _connection.Result) _result = NextScreen.Game;
-        else _error = _display.IsNetworkBlocked ? "L'iPhone et l'iPad bloquent la connexion au PC" : $"Connexion impossible à {_connectionHost}";
+        else _error = IsOnline ? "Le serveur principal ne répond pas" : _display.IsNetworkBlocked ? "L'iPhone et l'iPad bloquent la connexion au PC" : $"Connexion impossible à {_connectionHost}";
         _connection = null;
     }
 
@@ -238,9 +241,12 @@ public class LauncherScreen : IScreen
     private bool DrawPlay()
     {
         float unit = UiLayout.Unit;
-        Rectangle content = DrawPanel("Parties sur le réseau");
+        Rectangle content = DrawPanel("Jouer");
         Rectangle direct = new(content.X, content.Y + content.Height - 8 * unit, content.Width, 8 * unit);
-        bool isClickable = DrawAddress(direct);
+        bool isClickable = DrawAddress(direct) | DrawJoinMain(content);
+        content.Y += 12 * unit;
+        UiText.Draw("Parties sur le réseau", content.X, content.Y, TEXT_SIZE * unit, UiColors.Dim);
+        content.Y += 5 * unit;
         UiText.Draw("Ou entrez l'adresse du PC hôte", content.X, direct.Y - 4.5f * unit, TEXT_SIZE * unit, UiColors.Dim);
 
         DtoFoundServer[] servers = _search!.Servers;
@@ -271,15 +277,27 @@ public class LauncherScreen : IScreen
     private bool DrawPlayWeb()
     {
         float unit = UiLayout.Unit;
-        Rectangle content = DrawPanel("Rejoindre une partie");
-        UiText.Draw("Entrez l'adresse du PC hôte.", content.X, content.Y, TEXT_SIZE * unit, UiColors.Text);
+        Rectangle content = DrawPanel("Jouer");
+        bool isClickable = DrawJoinMain(content);
+        content.Y += 13 * unit;
+        UiText.Draw("Ou entrez l'adresse du PC hôte", content.X, content.Y, TEXT_SIZE * unit, UiColors.Dim);
         _address.IsActive = true; // always, there is only one field
-        bool isClickable = DrawAddress(new Rectangle(content.X, content.Y + 6 * unit, content.Width, 8 * unit));
+        isClickable |= DrawAddress(new Rectangle(content.X, content.Y + 5 * unit, content.Width, 8 * unit));
         string[] help = _display.IsNetworkBlocked
-            ? new[] { "Aucun navigateur de l'iPhone ou de l'iPad", "ne peut rejoindre une partie. Jouez sur un", "PC, ou sur un téléphone Android." }
+            ? new[] { "L'iPhone et l'iPad bloquent la connexion", "à un PC du réseau local." }
             : new[] { "Acceptez l'accès au réseau local si le", "navigateur le demande : la partie est", "sur un PC du même réseau." };
-        DrawLines(content.X, content.Y + 19 * unit, content.Width, help);
+        DrawLines(content.X, content.Y + 16 * unit, content.Width, help);
         return isClickable;
+    }
+
+    /// <summary>Button to join the main server</summary>
+    private bool DrawJoinMain(Rectangle content)
+    {
+        float unit = UiLayout.Unit;
+        _joinMain.Area = content with { Height = 9 * unit };
+        _joinMain.Draw();
+        if (_joinMain.IsClicked) Join(NetworkSettings.ONLINE_HOST);
+        return _joinMain.CheckCollision(GetMousePosition());
     }
 
     /// <summary>Field and button to join a game with its address</summary>

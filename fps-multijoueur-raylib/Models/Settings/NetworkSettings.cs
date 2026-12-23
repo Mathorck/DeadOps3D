@@ -15,6 +15,9 @@ public static class NetworkSettings
     /// <summary>UDP port used to find the games on the network</summary>
     public const int DISCOVERY_PORT = GAME_PORT + 1;
 
+    /// <summary>Public server, behind a reverse proxy that gives it a secure address</summary>
+    public const string ONLINE_HOST = "deadops.mmonnier.me";
+
     /// <summary>Address of the web version</summary>
     public const string WEB_URL = "https://mathorck.github.io/DeadOps3D/";
 

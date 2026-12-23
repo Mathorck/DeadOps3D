@@ -104,7 +104,7 @@ async function playOnPhone() {
     await wait(3);
     check(await phone.evaluate(() => localStorage.getItem('deadops.nickname.txt')) === 'mobile', 'phone: the nickname is not saved');
     await shoot('mobile-2-launcher', phone);
-    await phone.touchscreen.tap(420, 175); // "Rejoindre"
+    await phone.touchscreen.tap(420, 222); // "Rejoindre"
     await wait(12);
     check(await phone.evaluate(() => document.getElementById('canvas').width) === 1688, 'phone: the canvas has the wrong size');
     await shoot('mobile-3-game', phone);
