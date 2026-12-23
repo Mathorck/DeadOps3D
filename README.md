@@ -96,7 +96,8 @@ Si le jeu est lent, baissez d'abord la **résolution 3D**.
 Les images seront ajoutées prochainement pour illustrer l'interface utilisateur et le gameplay.
 
 ## Auteurs
-Ce projet a été développé par l'équipe suivante :
+### v1
+La v1 de ce projet a été développé par l'équipe suivante :
 - **Fahme Elias**
 - **Mazyad Hussein**
 - **Mazyad Mehdy**
@@ -104,6 +105,9 @@ Ce projet a été développé par l'équipe suivante :
 - **Calame Quentin**
 - **Margotin Virgile**
 
+### v2
+- **Monnier Mathéo**
+- **Claude Code**
 ---
 
 ## Remarques importantes
