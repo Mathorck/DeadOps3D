@@ -26,6 +26,7 @@ public class GameScreen : IScreen
     private readonly IMapService _map;
     private readonly ILocalPlayerService _localPlayer;
     private readonly IGameplayService _gameplay;
+    private readonly IEmoteService _emotes;
     private readonly ISoundService _sound;
     private readonly GameRenderer _renderer;
     private readonly PauseMenuRenderable _menu;
@@ -35,7 +36,7 @@ public class GameScreen : IScreen
 
     /// <summary>Creates a game. The player must already be connected to a server</summary>
     public GameScreen(IDisplayService display, ISettingsService settings, IClientService client, IMapService map, ILocalPlayerService localPlayer,
-        IGameplayService gameplay, ISoundService sound, GameRenderer renderer, PauseMenuRenderable menu)
+        IGameplayService gameplay, IEmoteService emotes, ISoundService sound, GameRenderer renderer, PauseMenuRenderable menu)
     {
         _display = display;
         _settings = settings;
@@ -43,6 +44,7 @@ public class GameScreen : IScreen
         _map = map;
         _localPlayer = localPlayer;
         _gameplay = gameplay;
+        _emotes = emotes;
         _sound = sound;
         _renderer = renderer;
         _menu = menu;
@@ -101,14 +103,17 @@ public class GameScreen : IScreen
         if (_menu.IsOpen)
         {
             _input = new PlayerInput();
+            _emotes.Cancel();
             return;
         }
 
         GameSettings settings = _settings.Current;
         Vector2 mouse = GetMouseDelta() * settings.Sensitivity * 0.01f;
-        _localPlayer.Look(mouse.X, settings.InvertMouse ? -mouse.Y : mouse.Y);
-
         Dictionary<GameAction, KeyBinding> keys = settings.Keys;
+        ReadEmotes(keys[GameAction.Emote].Key);
+        if (_emotes.IsOpen) _emotes.Point(mouse);
+        else _localPlayer.Look(mouse.X, settings.InvertMouse ? -mouse.Y : mouse.Y);
+
         _input.Forward = IsKeyDown(keys[GameAction.Forward].Key);
         _input.Backward = IsKeyDown(keys[GameAction.Backward].Key);
         _input.Left = IsKeyDown(keys[GameAction.Left].Key);
@@ -119,19 +124,18 @@ public class GameScreen : IScreen
 
         // A press is kept until the next logic step, otherwise it could be lost
         _input.Jump |= IsKeyPressed(keys[GameAction.Jump].Key);
-        _input.Fire |= IsMouseButtonPressed(MouseButton.Left);
+        _input.Fire |= !_emotes.IsOpen && IsMouseButtonPressed(MouseButton.Left);
         _input.Reload |= IsKeyPressed(keys[GameAction.Reload].Key);
-        _input.Emote = IsKeyDown(KeyboardKey.LeftControl) ? ReadEmote() : null;
     }
 
-    private static AnimationState? ReadEmote()
+    private void ReadEmotes(KeyboardKey wheelKey)
     {
-        if (IsKeyDown(KeyboardKey.One)) return AnimationState.Dance;
-        if (IsKeyDown(KeyboardKey.Two)) return AnimationState.ThumbsUp;
-        if (IsKeyDown(KeyboardKey.Three)) return AnimationState.WalkJump;
-        if (IsKeyDown(KeyboardKey.Four)) return AnimationState.Wave;
-        if (IsKeyDown(KeyboardKey.Five)) return AnimationState.No;
-        if (IsKeyDown(KeyboardKey.Six)) return AnimationState.Yes;
-        return null;
+        if (IsKeyPressed(wheelKey)) _emotes.Open();
+        if (IsKeyReleased(wheelKey)) _emotes.Close();
+
+        // Shortcuts: Ctrl + the number of the emote
+        if (!IsKeyDown(KeyboardKey.LeftControl)) return;
+        for (int i = 0; i < _emotes.Emotes.Count; i++)
+            if (IsKeyPressed(KeyboardKey.One + i)) _emotes.Play(_emotes.Emotes[i].Animation);
     }
 }

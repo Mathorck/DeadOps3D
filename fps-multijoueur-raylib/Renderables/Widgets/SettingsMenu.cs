@@ -14,6 +14,7 @@ using static Raylib_cs.Raylib;
 public class SettingsMenu : IWidget
 {
     private const float HEIGHT = 84, MIN_WIDTH = 92; // in units: every page fits in this space
+    private const float ROW = 6, KEY_ROW = 5.3f; // height of a row, smaller for the keys because there are many
 
     private static readonly (int Width, int Height)[] _windowSizes =
     {
@@ -25,7 +26,8 @@ public class SettingsMenu : IWidget
         (GameAction.Forward, "Avancer"), (GameAction.Backward, "Reculer"), (GameAction.Left, "Aller à gauche"),
         (GameAction.Right, "Aller à droite"), (GameAction.Sprint, "Courir"), (GameAction.Jump, "Sauter"),
         (GameAction.Crouch, "S'accroupir"),
-        (GameAction.Reload, "Recharger"), (GameAction.PlayerList, "Liste des joueurs")
+        (GameAction.Reload, "Recharger"), (GameAction.PlayerList, "Liste des joueurs"),
+        (GameAction.Emote, "Roue d'emotes")
     };
 
     // Names of the keys that do not write a character
@@ -236,7 +238,7 @@ public class SettingsMenu : IWidget
         foreach ((GameAction rowAction, string name) in _actions)
         {
             bool waiting = _waitingFor == rowAction;
-            Rectangle area = Row(name);
+            Rectangle area = Row(name, height: KEY_ROW);
             if (DrawButton(area, waiting ? "Appuyez sur une touche" : settings.Keys[rowAction].Label, waiting ? _accent : UiColors.Widget))
                 _waitingFor = rowAction;
         }
@@ -271,9 +273,9 @@ public class SettingsMenu : IWidget
     #region Widgets
 
     /// <summary>Draws the background and the name of a row, and returns the area for its widget</summary>
-    private Rectangle Row(string name, bool enabled = true)
+    private Rectangle Row(string name, bool enabled = true, float height = ROW)
     {
-        float height = 6 * _unit;
+        height *= _unit;
         DrawRectangleRec(new Rectangle(_x, _y, _width, height), UiColors.Row);
         DrawLabel(name, _x + 2 * _unit, _y, height, _width * 0.52f - 3 * _unit, enabled ? UiColors.Text : Color.Gray);
         Rectangle area = new(_x + _width * 0.52f, _y, _width * 0.48f, height);
