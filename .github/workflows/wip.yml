@@ -5,6 +5,10 @@ on:
 jobs:
   web:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [root, untrimmed, interpret]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -13,7 +17,8 @@ jobs:
       - name: Build
         run: |
           set +e
-          time dotnet publish web/DeadOpsArcade3D.Web.csproj -c Release > build.txt 2>&1; code=$?
+          grep -rn 'ForceToInterpret\|ForceInterpret' /usr/share/dotnet/packs/Microsoft.NET.Runtime.WebAssembly.Sdk/10*/Sdk/*.targets | head -8
+          time dotnet publish web/DeadOpsArcade3D.Web.csproj -c Release -p:Variant=${{ matrix.variant }} > build.txt 2>&1; code=$?
           grep -E 'error|warning|Elapsed' build.txt | sort -u | head -40; tail -15 build.txt
           find web/bin -name index.html; find web/bin -name AppBundle -exec du -sh {} \;
           exit $code

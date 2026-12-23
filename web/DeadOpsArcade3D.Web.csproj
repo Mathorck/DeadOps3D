@@ -45,4 +45,10 @@
         <WasmFilesToIncludeInFileSystem Include="@(GameFile)" TargetPath="ressources/%(GameFile.Folder)/%(Filename)%(Extension)"/>
     </ItemGroup>
 
+    <PropertyGroup Condition="'$(Variant)' == 'untrimmed'"><PublishTrimmed>false</PublishTrimmed></PropertyGroup>
+    <ItemGroup Condition="'$(Variant)' == 'root'"><TrimmerRootAssembly Include="Raylib-cs"/></ItemGroup>
+    <Target Name="InterpretRaylib" BeforeTargets="_WasmAotCompileApp" DependsOnTargets="_InitializeCommonProperties" Condition="'$(Variant)' == 'interpret'">
+        <ItemGroup><_WasmAssembliesInternal Condition="'%(FileName)' == 'Raylib-cs'"><AOT_InternalForceToInterpret>true</AOT_InternalForceToInterpret></_WasmAssembliesInternal></ItemGroup>
+    </Target>
+
 </Project>
