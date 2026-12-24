@@ -52,7 +52,7 @@ public class MovementTests
                 input = new PlayerInput
                 {
                     Forward = random.Next(3) > 0, Backward = random.Next(4) == 0, Left = random.Next(3) == 0, Right = random.Next(3) == 0,
-                    Sprint = random.Next(2) == 0
+                    Sprint = random.Next(2) == 0, Jump = random.Next(4) == 0
                 };
             _service.Look(random.NextSingle() * 12 - 6, 0);
             _service.Move(input);
@@ -68,7 +68,7 @@ public class MovementTests
         LookTowards(1, 1); // against the wall at the bottom of the map
         float start = Position.X;
         for (int step = 0; step < 60; step++) _service.Move(new PlayerInput { Forward = true, Sprint = true });
-        Assert.InRange(Position.X - start, 2.1f, 2.2f); // 60 steps of 0.05, at 45 degrees
+        Assert.InRange(Position.X - start, 1.8f, 2.15f); // 60 steps of 0.05 at 45 degrees, less the start
     }
 
     /// <summary>The corner of a wall pushes the player to the side instead of stopping him</summary>
@@ -80,6 +80,35 @@ public class MovementTests
         float start = Position.Z;
         for (int step = 0; step < 60; step++) _service.Move(new PlayerInput { Forward = true });
         Assert.True(Position.Z - start > 1, $"Stopped after {Position.Z - start}");
+    }
+
+    /// <summary>The player slides a little when the keys are released, and the slide has an end</summary>
+    [Fact]
+    public void The_player_does_not_stop_at_once()
+    {
+        Place(8, 1);
+        LookTowards(1, 0);
+        for (int step = 0; step < 20; step++) _service.Move(new PlayerInput { Forward = true, Sprint = true });
+        float released = Position.X;
+        for (int step = 0; step < 15; step++) _service.Move(default);
+        float stopped = Position.X;
+        Assert.InRange(stopped - released, 0.2f, 0.35f);
+
+        for (int step = 0; step < 60; step++) _service.Move(default);
+        Assert.Equal(stopped, Position.X);
+    }
+
+    /// <summary>A jump goes on when the keys are released, and never goes faster than a sprint</summary>
+    [Fact]
+    public void A_jump_keeps_its_momentum()
+    {
+        Place(1, 1);
+        LookTowards(1, 0);
+        for (int step = 0; step < 12; step++) _service.Move(new PlayerInput { Forward = true, Sprint = true });
+        float start = Position.X;
+        _service.Move(new PlayerInput { Forward = true, Sprint = true, Jump = true });
+        for (int step = 0; step < 20; step++) _service.Move(default);
+        Assert.InRange(Position.X - start, 0.6f, 21 * 0.05f);
     }
 
     private void Place(int x, int y, float offsetX = 0, float offsetZ = 0)

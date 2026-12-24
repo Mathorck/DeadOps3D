@@ -12,6 +12,8 @@ public class LocalPlayer
     /// <summary>Number of bullets in a full magazine</summary>
     public const int MAGAZINE_SIZE = 30;
 
+    private const float WALKING_DISTANCE = 0.005f; // per step, less is the end of a slide
+
     /// <summary>Creates a player with full health and a full magazine</summary>
     /// <param name="name">Name shown to the others</param>
     /// <param name="skin">Character the others see</param>
@@ -67,5 +69,6 @@ public class LocalPlayer
     public int AnimationFrame { get; set; }
 
     /// <summary>True if the player walked during the last step</summary>
-    public bool IsWalking => IsOnGround && (Position.X != PreviousPosition.X || Position.Z != PreviousPosition.Z);
+    public bool IsWalking => IsOnGround &&
+                             new Vector2(Position.X - PreviousPosition.X, Position.Z - PreviousPosition.Z).Length() > WALKING_DISTANCE;
 }

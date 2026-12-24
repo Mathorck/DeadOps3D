@@ -12,6 +12,12 @@ public class LocalPlayerService : ILocalPlayerService
     private const float WALK_SPEED = 0.03f;
     private const float SPRINT_SPEED = 0.05f;
     private const float CROUCH_SPEED = 0.017f;
+
+    // Change of the speed at each step. From a sprint, the player needs 0.2 s to stop, and slides for a third of a cell
+    private const float ACCELERATION = 0.006f;
+    private const float FRICTION = 0.0042f;
+    private const float AIR_CONTROL = 0.0015f; // a jump keeps its momentum
+
     private const float MAX_PITCH = 1.55f; // almost vertical
 
     private const float BODY_RADIUS = 0.15f; // against the walls
@@ -40,6 +46,7 @@ public class LocalPlayerService : ILocalPlayerService
     private readonly Timer _punchTimer = new(1f);
     private float _yaw, _pitch;
     private float _verticalSpeed;
+    private Vector3 _velocity; // along the ground, for one step
     private float _eyes = STAND_EYES;
 
     /// <summary>Creates the player at a starting point</summary>
@@ -60,6 +67,7 @@ public class LocalPlayerService : ILocalPlayerService
         Player.LastAttackerId = null;
         Player.Position = Player.PreviousPosition = ChooseSpawnPoint(others.ToArray());
         Player.Feet = _verticalSpeed = 0;
+        _velocity = Vector3.Zero;
         _eyes = STAND_EYES;
         // Looks towards the centre of the map
         Vector3 toward = Vector3.Normalize(new Vector3(0, 1, 0) - Player.Position);
@@ -103,14 +111,26 @@ public class LocalPlayerService : ILocalPlayerService
         float speed = input.Sprint && !slow ? SPRINT_SPEED : walkSpeed;
         float forwardSpeed = (input.Forward ? speed : 0) - (input.Backward ? walkSpeed : 0);
         float sideSpeed = (input.Right ? walkSpeed : 0) - (input.Left ? walkSpeed : 0);
-        if (forwardSpeed == 0 && sideSpeed == 0) return;
 
         Vector3 forward = Vector3.Normalize(new Vector3(Player.Direction.X, 0, Player.Direction.Z));
         Vector3 right = new(-forward.Z, 0, forward.X);
-        Vector3 movement = forward * forwardSpeed + right * sideSpeed;
+        Vector3 wanted = forward * forwardSpeed + right * sideSpeed;
+
+        float ground = wanted.LengthSquared() < _velocity.LengthSquared() ? FRICTION : ACCELERATION;
+        _velocity = Approach(_velocity, wanted, Player.IsOnGround ? ground : AIR_CONTROL);
+        if (_velocity == Vector3.Zero) return;
 
         // A step is shorter than the radius, so the body cannot go through a wall
-        Player.Position = _map.PushOutOfWalls(Player.Position + movement, BODY_RADIUS);
+        Vector3 start = Player.Position;
+        Player.Position = _map.PushOutOfWalls(start + _velocity, BODY_RADIUS);
+        _velocity = Player.Position - start; // a wall stops the speed towards it
+    }
+
+    private static Vector3 Approach(Vector3 value, Vector3 target, float step)
+    {
+        Vector3 difference = target - value;
+        float distance = difference.Length();
+        return distance <= step ? target : value + difference / distance * step;
     }
 
     /// <inheritdoc />
