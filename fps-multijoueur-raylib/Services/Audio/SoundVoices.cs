@@ -30,8 +30,11 @@ public class SoundVoices
     public void Load()
     {
         int takes = _files.Length;
-        for (int i = 0; i < _voices.Length; i++)
-            _voices[i] = i < takes ? LoadSound($"{FOLDER}{_files[i]}.wav") : LoadSoundAlias(_voices[i % takes]);
+        for (int i = 0; i < takes; i++) _voices[i] = LoadSound($"{FOLDER}{_files[i]}.wav");
+
+        // Without a sound card nothing can be loaded, and Raylib would crash on a voice of a missing sound
+        for (int i = takes; i < _voices.Length; i++)
+            if (IsSoundValid(_voices[i % takes])) _voices[i] = LoadSoundAlias(_voices[i % takes]);
     }
 
     /// <summary>Frees the sound</summary>
