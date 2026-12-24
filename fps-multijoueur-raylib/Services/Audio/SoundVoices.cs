@@ -7,36 +7,39 @@ public class SoundVoices
 {
     private const string FOLDER = "./ressources/sound/";
 
-    private readonly string _file;
+    private readonly string[] _files;
     private readonly float _volume, _pitchChange;
     private readonly Sound[] _voices;
     private int _next;
 
     /// <summary>Describes the sound. It must be loaded before it is played</summary>
-    /// <param name="file">Name of the file</param>
-    /// <param name="voices">How many times it can be heard at once</param>
+    /// <param name="name">Name of the file. With several takes, their number follows it: step1, step2...</param>
+    /// <param name="takes">Number of recordings of this sound, played one after the other</param>
+    /// <param name="voices">How many times each one can be heard at once</param>
     /// <param name="volume">Volume of the sound when it is close, between 0 and 1</param>
     /// <param name="pitchChange">How much the pitch changes at random, so it does not always sound the same</param>
-    public SoundVoices(string file, int voices, float volume, float pitchChange)
+    public SoundVoices(string name, int takes, int voices, float volume, float pitchChange)
     {
-        _file = file;
+        _files = takes == 1 ? new[] { name } : Enumerable.Range(1, takes).Select(take => name + take).ToArray();
         _volume = volume;
         _pitchChange = pitchChange;
-        _voices = new Sound[voices];
+        _voices = new Sound[takes * voices];
     }
 
-    /// <summary>Loads the file</summary>
+    /// <summary>Loads the files</summary>
     public void Load()
     {
-        _voices[0] = LoadSound(FOLDER + _file);
-        for (int i = 1; i < _voices.Length; i++) _voices[i] = LoadSoundAlias(_voices[0]);
+        int takes = _files.Length;
+        for (int i = 0; i < _voices.Length; i++)
+            _voices[i] = i < takes ? LoadSound($"{FOLDER}{_files[i]}.wav") : LoadSoundAlias(_voices[i % takes]);
     }
 
     /// <summary>Frees the sound</summary>
     public void Unload()
     {
-        for (int i = 1; i < _voices.Length; i++) UnloadSoundAlias(_voices[i]);
-        UnloadSound(_voices[0]);
+        for (int i = _voices.Length - 1; i >= 0; i--)
+            if (i < _files.Length) UnloadSound(_voices[i]);
+            else UnloadSoundAlias(_voices[i]);
     }
 
     /// <summary>Plays the sound</summary>

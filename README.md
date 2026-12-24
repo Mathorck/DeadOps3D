@@ -130,3 +130,11 @@ La v1 de ce projet a été développé par l'équipe suivante :
 
 Amusez-vous bien et n'hésitez pas à partager vos retours !
 
+## Sons
+
+Les bruits de pas, de rechargement, de coups et d'impacts sont de vrais enregistrements libres de droits (CC0), passés dans un filtre au son de la PS1. Merci à leurs auteurs :
+
+- [Fantozzi's Footsteps](https://opengameart.org/node/21492), de Fantozzi : les pas, les sauts et l'atterrissage
+- [Gun reload sounds](https://opengameart.org/content/gun-reload-sounds), de SpringySpringo : le rechargement
+- [5 Hit Sounds + Dying](https://opengameart.org/content/5-hit-sounds-dying), de TinyWorlds : les coups reçus et la mort
+- [Impact Sounds](https://kenney.nl/assets/impact-sounds), de Kenney : l'atterrissage et le signal d'une élimination

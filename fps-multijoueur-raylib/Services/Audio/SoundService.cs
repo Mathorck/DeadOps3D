@@ -18,10 +18,9 @@ public class SoundService : ISoundService
     private readonly IRemotePlayerService _others;
     private readonly LocalPlayer _player;
 
-    private readonly SoundVoices _shot = new("bullet.wav", 8, 1, 0.2f);
-    private readonly SoundVoices _step = new("step.wav", 8, 0.7f, 0.15f), _jump = new("jump.wav", 4, 0.6f, 0.1f), _land = new("land.wav", 4, 0.8f, 0.1f);
-    private readonly SoundVoices _reload = new("reload.wav", 1, 0.6f, 0), _hurt = new("hurt.wav", 3, 0.8f, 0.1f);
-    private readonly SoundVoices _death = new("death.wav", 1, 0.8f, 0), _kill = new("kill.wav", 2, 0.6f, 0);
+    private readonly SoundVoices _shot = new("bullet", 1, 8, 1, 0.2f), _reload = new("reload", 1, 1, 0.6f, 0);
+    private readonly SoundVoices _step = new("step", 6, 2, 0.7f, 0.08f), _jump = new("jump", 1, 4, 0.6f, 0.08f), _land = new("land", 1, 4, 0.8f, 0.08f);
+    private readonly SoundVoices _hurt = new("hurt", 3, 1, 0.8f, 0.05f), _death = new("death", 1, 1, 0.8f, 0), _kill = new("kill", 1, 2, 0.7f, 0);
     private readonly SoundVoices[] _all;
 
     private readonly BodySoundTracker _body = new();
