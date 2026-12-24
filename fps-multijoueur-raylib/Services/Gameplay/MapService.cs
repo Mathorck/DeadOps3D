@@ -55,4 +55,31 @@ public class MapService : IMapService
                 return true;
         return false;
     }
+
+    /// <inheritdoc />
+    public Vector3 PushOutOfWalls(Vector3 position, float radius)
+    {
+        const float HALF_CELL = 0.5f;
+        (int cx, int cy) = CellAt(position.X, position.Z);
+        float limit = HALF_CELL - radius;
+        float x = position.X - Origin.X - cx, z = position.Z - Origin.Z - cy; // from the centre of the cell
+
+        // The four sides first: the joints between the cells of a straight wall must not stop the body
+        if (IsWall(cx - 1, cy)) x = MathF.Max(x, -limit);
+        if (IsWall(cx + 1, cy)) x = MathF.Min(x, limit);
+        if (IsWall(cx, cy - 1)) z = MathF.Max(z, -limit);
+        if (IsWall(cx, cy + 1)) z = MathF.Min(z, limit);
+
+        // Then the closest corner, which pushes to the side: the body goes round it
+        int sideX = x < 0 ? -1 : 1, sideZ = z < 0 ? -1 : 1;
+        Vector2 corner = new(sideX * HALF_CELL, sideZ * HALF_CELL), offset = new Vector2(x, z) - corner;
+        float distance = offset.Length();
+        if (distance > 0 && distance < radius && IsWall(cx + sideX, cy + sideZ))
+        {
+            offset *= radius / distance;
+            x = corner.X + offset.X;
+            z = corner.Y + offset.Y;
+        }
+        return new Vector3(Origin.X + cx + x, position.Y, Origin.Z + cy + z);
+    }
 }

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <!-- Tests of the connections. They use the real classes of the game, but never its window: no graphics card is needed -->
+    <!-- Tests of the connections and of the movements. They use the real classes of the game, but never its window: no graphics card is needed -->
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>

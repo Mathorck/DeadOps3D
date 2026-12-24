@@ -14,6 +14,8 @@ public class LocalPlayerService : ILocalPlayerService
     private const float CROUCH_SPEED = 0.017f;
     private const float MAX_PITCH = 1.55f; // almost vertical
 
+    private const float BODY_RADIUS = 0.15f; // against the walls
+
     // Height of the eyes above the feet
     private const float STAND_EYES = 0.4f;
     private const float CROUCH_EYES = 0.27f;
@@ -107,12 +109,8 @@ public class LocalPlayerService : ILocalPlayerService
         Vector3 right = new(-forward.Z, 0, forward.X);
         Vector3 movement = forward * forwardSpeed + right * sideSpeed;
 
-        // Each axis is tested separately, to slide along walls
-        const float WIDE = 0.15f, NARROW = 0.05f;
-        Vector3 position = Player.Position;
-        if (!_map.HitsWall(position.X + movement.X, position.Z, WIDE, NARROW)) position.X += movement.X;
-        if (!_map.HitsWall(position.X, position.Z + movement.Z, NARROW, WIDE)) position.Z += movement.Z;
-        Player.Position = position;
+        // A step is shorter than the radius, so the body cannot go through a wall
+        Player.Position = _map.PushOutOfWalls(Player.Position + movement, BODY_RADIUS);
     }
 
     /// <inheritdoc />
