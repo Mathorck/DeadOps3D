@@ -136,7 +136,6 @@ public class GameScreen : IScreen
 
         // A press is kept until the next logic step, otherwise it could be lost
         _input.Jump |= IsKeyPressed(keys[GameAction.Jump].Key);
-        _input.JumpHeld = IsKeyDown(keys[GameAction.Jump].Key);
         _input.Fire |= !_emotes.IsOpen && IsMouseButtonPressed(MouseButton.Left);
         _input.Reload |= IsKeyPressed(keys[GameAction.Reload].Key);
     }

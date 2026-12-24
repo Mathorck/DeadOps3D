@@ -52,7 +52,7 @@ public class MovementTests
                 input = new PlayerInput
                 {
                     Forward = random.Next(3) > 0, Backward = random.Next(4) == 0, Left = random.Next(3) == 0, Right = random.Next(3) == 0,
-                    Sprint = random.Next(2) == 0, Jump = random.Next(4) == 0, JumpHeld = random.Next(2) == 0
+                    Sprint = random.Next(2) == 0, Jump = random.Next(4) == 0
                 };
             _service.Look(random.NextSingle() * 12 - 6, 0);
             _service.Move(input);
@@ -98,40 +98,48 @@ public class MovementTests
         Assert.Equal(stopped, Position.X);
     }
 
-    /// <summary>Holding the jump key and turning to the side of the walk makes the player faster than a sprint, up to a limit</summary>
+    /// <summary>Jumping again right on the ground and turning to the side of the walk gives speed, up to a limit</summary>
     [Fact]
     public void Bunny_hopping_gives_speed()
     {
-        _map.Load(new bool[100, 100]);
-        Place(50, 50);
-        LookTowards(1, 0);
-        float speed = 0, previousSpeed = 0;
-        for (int step = 0; step < 600; step++)
-        {
-            bool toTheRight = step / 42 % 2 == 0; // the other side at each jump
-            _service.Look(toTheRight ? 2 : -2, 0);
-            Vector3 start = Position;
-            _service.Move(new PlayerInput { Forward = true, Sprint = true, JumpHeld = step > 20, Left = !toTheRight, Right = toTheRight });
-            Vector3 movement = Position - start;
-            previousSpeed = speed;
-            speed = new Vector2(movement.X, movement.Z).Length();
-            Assert.True(speed < 0.101f, $"Step {step}: {speed}");
-            if (step > 100) Assert.True(speed > previousSpeed - 0.002f, $"Step {step}: from {previousSpeed} to {speed}"); // nothing lost on the ground
-        }
-        Assert.True(speed > 0.09f, $"Only {speed}");
+        float speed = Hop(_ => _service.Player.IsOnGround, 1.7f);
+        Assert.InRange(speed, 0.07f, 0.101f);
     }
 
-    /// <summary>Holding the jump key without turning gives no speed</summary>
+    /// <summary>Good jumps without turning almost only keep the speed of the sprint, which is 0.058 on a diagonal</summary>
     [Fact]
-    public void Jumping_straight_on_gives_no_speed()
+    public void Hopping_without_turning_gives_almost_no_speed()
     {
-        _map.Load(new bool[100, 100]);
-        Place(10, 50);
-        LookTowards(1, 0);
-        for (int step = 0; step < 300; step++) _service.Move(new PlayerInput { Forward = true, Sprint = true, JumpHeld = true });
-        float start = Position.X;
-        for (int step = 0; step < 100; step++) _service.Move(new PlayerInput { Forward = true, Sprint = true, JumpHeld = true });
-        Assert.InRange(Position.X - start, 4.9f, 5.1f);
+        Assert.InRange(Hop(_ => _service.Player.IsOnGround, 0), 0.057f, 0.066f);
+    }
+
+    /// <summary>Pressing the jump key all the time misses the good moment, and the ground takes the speed back</summary>
+    [Theory]
+    [InlineData(5)]
+    [InlineData(8)]
+    [InlineData(11)]
+    [InlineData(14)]
+    public void Pressing_all_the_time_gives_less_speed(int interval)
+    {
+        Assert.True(Hop(step => step % interval == 0, 1.7f) < 0.8f * Hop(_ => _service.Player.IsOnGround, 1.7f));
+    }
+
+    /// <summary>The key pressed in the air counts just before the ground, but not earlier</summary>
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(10, false)]
+    public void An_early_jump_must_be_close_to_the_ground(int stepsBefore, bool isJump)
+    {
+        Place(1, 1);
+        int airTime = 1;
+        _service.Move(new PlayerInput { Jump = true });
+        for (; !_service.Player.IsOnGround; airTime++) _service.Move(default);
+
+        _service.Move(new PlayerInput { Jump = true });
+        for (int step = 1; step < airTime; step++) _service.Move(new PlayerInput { Jump = step == airTime - stepsBefore });
+        Assert.True(_service.Player.IsOnGround);
+        _service.Move(default);
+        Assert.Equal(isJump, !_service.Player.IsOnGround);
     }
 
     /// <summary>A jump goes on when the keys are released, at the same speed</summary>
@@ -145,6 +153,29 @@ public class MovementTests
         _service.Move(new PlayerInput { Forward = true, Sprint = true, Jump = true });
         for (int step = 0; step < 20; step++) _service.Move(default);
         Assert.InRange(Position.X - start, 1.04f, 1.06f);
+    }
+
+    /// <summary>Sprints in an empty place, to the other side at each jump</summary>
+    /// <returns>Average speed of the last steps</returns>
+    private float Hop(Func<int, bool> jumps, float turn)
+    {
+        const int STEPS = 500, MEASURED = 100;
+        _map.Load(new bool[200, 200]);
+        Place(100, 100);
+        LookTowards(1, 0);
+        bool toTheRight = false;
+        float distance = 0;
+        for (int step = 0; step < STEPS; step++)
+        {
+            bool jump = step > 20 && jumps(step), wasOnGround = _service.Player.IsOnGround;
+            _service.Look(toTheRight ? turn : -turn, 0);
+            Vector3 start = Position;
+            _service.Move(new PlayerInput { Forward = true, Sprint = true, Jump = jump, Left = !toTheRight, Right = toTheRight });
+            if (wasOnGround && !_service.Player.IsOnGround) toTheRight = !toTheRight;
+            Vector3 movement = Position - start;
+            if (step >= STEPS - MEASURED) distance += new Vector2(movement.X, movement.Z).Length();
+        }
+        return distance / MEASURED;
     }
 
     private void Place(int x, int y, float offsetX = 0, float offsetZ = 0)

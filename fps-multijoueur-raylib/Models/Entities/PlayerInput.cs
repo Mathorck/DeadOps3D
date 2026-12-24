@@ -26,9 +26,6 @@ public struct PlayerInput
     /// <summary>Jump key pressed, true for a single step</summary>
     public bool Jump { get; set; }
 
-    /// <summary>Jump key still down: the player jumps again as soon as he lands</summary>
-    public bool JumpHeld { get; set; }
-
     /// <summary>Fire button pressed, true for a single step</summary>
     public bool Fire { get; set; }
 

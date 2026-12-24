@@ -18,8 +18,9 @@ public class LocalPlayerService : ILocalPlayerService
     private const float FRICTION = 0.0042f;
 
     // In the air there is no friction, and the limit is only the speed in the wanted direction, as in Quake:
-    // turning while walking to the same side makes the player faster at each jump
-    private const float AIR_ACCELERATION = 0.001f;
+    // turning while walking to the same side makes the player faster at each jump. Below the sprint, so the keys alone give almost nothing
+    private const float AIR_ACCELERATION = 0.0006f;
+    private const float AIR_WANTED_SPEED = 0.04f;
     private const float MAX_AIR_SPEED = 2 * SPRINT_SPEED; // less than the radius of the body, see MoveHorizontally
 
     private const float MAX_PITCH = 1.55f; // almost vertical
@@ -34,6 +35,11 @@ public class LocalPlayerService : ILocalPlayerService
     // Jump: about 0.28 high, for 0.7 s. The ceiling is at 1
     private const float JUMP_SPEED = 1.6f;
     private const float GRAVITY = 4.6f;
+
+    // A jump asked in the air only counts just before the ground. Asked too early, it delays the next one:
+    // pressing the key all the time does not work
+    private const int EARLY_JUMP_STEPS = 3;
+    private const int MISSED_JUMP_STEPS = 6;
 
     // Hitbox against bullets. Its height follows the eyes, so it is smaller when crouching
     private const float HALF_WIDTH = 0.496f;
@@ -50,6 +56,7 @@ public class LocalPlayerService : ILocalPlayerService
     private readonly Timer _punchTimer = new(1f);
     private float _yaw, _pitch;
     private float _verticalSpeed;
+    private int _askedJump, _jumpDelay; // in steps
     private Vector3 _velocity; // along the ground, for one step
     private float _eyes = STAND_EYES;
 
@@ -72,6 +79,7 @@ public class LocalPlayerService : ILocalPlayerService
         Player.Position = Player.PreviousPosition = ChooseSpawnPoint(others.ToArray());
         Player.Feet = _verticalSpeed = 0;
         _velocity = Vector3.Zero;
+        _askedJump = _jumpDelay = 0;
         _eyes = STAND_EYES;
         // Looks towards the centre of the map
         Vector3 toward = Vector3.Normalize(new Vector3(0, 1, 0) - Player.Position);
@@ -94,19 +102,38 @@ public class LocalPlayerService : ILocalPlayerService
         Player.IsCrouching = input.Crouch;
         // The step that lands is still in the air: jumping again right after it loses no speed
         bool wasOnGround = Player.IsOnGround;
-        MoveVertically(input.Jump || input.JumpHeld);
+        MoveVertically(input.Jump);
         MoveHorizontally(input, wasOnGround && Player.IsOnGround);
     }
 
     private void MoveVertically(bool jump)
     {
-        if (jump && Player.IsOnGround) _verticalSpeed = JUMP_SPEED;
+        ReadJump(jump);
         Player.Feet = MathF.Max(Player.Feet + _verticalSpeed * GameplayService.STEP, 0);
         _verticalSpeed = Player.IsOnGround ? 0 : _verticalSpeed - GRAVITY * GameplayService.STEP;
 
         const float STEP_SIZE = (STAND_EYES - CROUCH_EYES) / CROUCH_TIME * GameplayService.STEP;
         _eyes = Player.IsCrouching ? MathF.Max(_eyes - STEP_SIZE, CROUCH_EYES) : MathF.Min(_eyes + STEP_SIZE, STAND_EYES);
         Player.Position = Player.Position with { Y = Player.Feet + _eyes };
+    }
+
+    private void ReadJump(bool jump)
+    {
+        if (Player.IsOnGround)
+        {
+            if (jump) _askedJump = EARLY_JUMP_STEPS;
+            if (_jumpDelay > 0) _jumpDelay--;
+            else if (_askedJump > 0)
+            {
+                _verticalSpeed = JUMP_SPEED;
+                _askedJump = 0;
+            }
+        }
+        else if (_askedJump > 0)
+        {
+            if (--_askedJump == 0) _jumpDelay = MISSED_JUMP_STEPS;
+        }
+        else if (jump && _jumpDelay == 0) _askedJump = EARLY_JUMP_STEPS;
     }
 
     private void MoveHorizontally(in PlayerInput input, bool hasFriction)
@@ -134,11 +161,11 @@ public class LocalPlayerService : ILocalPlayerService
 
     private static Vector3 AccelerateInAir(Vector3 velocity, Vector3 wanted)
     {
-        float wantedSpeed = wanted.Length();
-        if (wantedSpeed == 0) return velocity;
+        float length = wanted.Length();
+        if (length == 0) return velocity;
 
-        Vector3 direction = wanted / wantedSpeed;
-        float missing = wantedSpeed - Vector3.Dot(velocity, direction);
+        Vector3 direction = wanted / length;
+        float missing = MathF.Min(length, AIR_WANTED_SPEED) - Vector3.Dot(velocity, direction);
         if (missing > 0) velocity += direction * MathF.Min(missing, AIR_ACCELERATION);
 
         float speed = velocity.Length();
