@@ -19,7 +19,7 @@ public class SoundService : ISoundService
     private readonly LocalPlayer _player;
 
     private readonly SoundVoices _shot = new("bullet", 1, 8, 1, 0.2f), _reload = new("reload", 1, 1, 0.6f, 0);
-    private readonly SoundVoices _step = new("step", 6, 2, 0.7f, 0.08f), _jump = new("jump", 1, 4, 0.6f, 0.08f), _land = new("land", 1, 4, 0.8f, 0.08f);
+    private readonly SoundVoices _step = new("step", 3, 4, 0.7f, 0.1f), _jump = new("jump", 1, 4, 0.6f, 0.08f), _land = new("land", 1, 4, 0.8f, 0.08f);
     private readonly SoundVoices _hurt = new("hurt", 3, 1, 0.8f, 0.05f), _death = new("death", 1, 1, 0.8f, 0), _kill = new("kill", 1, 2, 0.7f, 0);
     private readonly SoundVoices[] _all;
 

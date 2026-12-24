@@ -134,7 +134,7 @@ Amusez-vous bien et n'hésitez pas à partager vos retours !
 
 Les bruits de pas, de rechargement, de coups et d'impacts sont de vrais enregistrements libres de droits (CC0), passés dans un filtre au son de la PS1. Merci à leurs auteurs :
 
-- [Fantozzi's Footsteps](https://opengameart.org/node/21492), de Fantozzi : les pas, les sauts et l'atterrissage
+- [Metal Footsteps](https://freesound.org/people/mypantsfelldown/sounds/398937/), de mypantsfelldown, découpé par le jeu [Luanti](https://github.com/luanti-org/minetest_game) : les pas sur le métal, les sauts et l'atterrissage
 - [Gun reload sounds](https://opengameart.org/content/gun-reload-sounds), de SpringySpringo : le rechargement
 - [5 Hit Sounds + Dying](https://opengameart.org/content/5-hit-sounds-dying), de TinyWorlds : les coups reçus et la mort
 - [Impact Sounds](https://kenney.nl/assets/impact-sounds), de Kenney : l'atterrissage et le signal d'une élimination
