@@ -16,7 +16,11 @@ public class LocalPlayerService : ILocalPlayerService
     // Change of the speed at each step. From a sprint, the player needs 0.2 s to stop, and slides for a third of a cell
     private const float ACCELERATION = 0.006f;
     private const float FRICTION = 0.0042f;
-    private const float AIR_CONTROL = 0.0015f; // a jump keeps its momentum
+
+    // In the air there is no friction, and the limit is only the speed in the wanted direction, as in Quake:
+    // turning while walking to the same side makes the player faster at each jump
+    private const float AIR_ACCELERATION = 0.001f;
+    private const float MAX_AIR_SPEED = 2 * SPRINT_SPEED; // less than the radius of the body, see MoveHorizontally
 
     private const float MAX_PITCH = 1.55f; // almost vertical
 
@@ -88,8 +92,10 @@ public class LocalPlayerService : ILocalPlayerService
     public void Move(in PlayerInput input)
     {
         Player.IsCrouching = input.Crouch;
-        MoveVertically(input.Jump);
-        MoveHorizontally(input);
+        // The step that lands is still in the air: jumping again right after it loses no speed
+        bool wasOnGround = Player.IsOnGround;
+        MoveVertically(input.Jump || input.JumpHeld);
+        MoveHorizontally(input, wasOnGround && Player.IsOnGround);
     }
 
     private void MoveVertically(bool jump)
@@ -103,7 +109,7 @@ public class LocalPlayerService : ILocalPlayerService
         Player.Position = Player.Position with { Y = Player.Feet + _eyes };
     }
 
-    private void MoveHorizontally(in PlayerInput input)
+    private void MoveHorizontally(in PlayerInput input, bool hasFriction)
     {
         // A crouched player keeps the speed of the jump until the ground
         bool slow = Player.IsCrouching && Player.IsOnGround;
@@ -116,14 +122,27 @@ public class LocalPlayerService : ILocalPlayerService
         Vector3 right = new(-forward.Z, 0, forward.X);
         Vector3 wanted = forward * forwardSpeed + right * sideSpeed;
 
-        float ground = wanted.LengthSquared() < _velocity.LengthSquared() ? FRICTION : ACCELERATION;
-        _velocity = Approach(_velocity, wanted, Player.IsOnGround ? ground : AIR_CONTROL);
+        if (!hasFriction) _velocity = AccelerateInAir(_velocity, wanted);
+        else _velocity = Approach(_velocity, wanted, wanted.LengthSquared() < _velocity.LengthSquared() ? FRICTION : ACCELERATION);
         if (_velocity == Vector3.Zero) return;
 
         // A step is shorter than the radius, so the body cannot go through a wall
         Vector3 start = Player.Position;
         Player.Position = _map.PushOutOfWalls(start + _velocity, BODY_RADIUS);
         _velocity = Player.Position - start; // a wall stops the speed towards it
+    }
+
+    private static Vector3 AccelerateInAir(Vector3 velocity, Vector3 wanted)
+    {
+        float wantedSpeed = wanted.Length();
+        if (wantedSpeed == 0) return velocity;
+
+        Vector3 direction = wanted / wantedSpeed;
+        float missing = wantedSpeed - Vector3.Dot(velocity, direction);
+        if (missing > 0) velocity += direction * MathF.Min(missing, AIR_ACCELERATION);
+
+        float speed = velocity.Length();
+        return speed > MAX_AIR_SPEED ? velocity * (MAX_AIR_SPEED / speed) : velocity;
     }
 
     private static Vector3 Approach(Vector3 value, Vector3 target, float step)

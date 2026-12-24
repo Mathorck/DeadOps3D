@@ -126,6 +126,7 @@ public class TouchInputService : ITouchInputService
 
         input.Crouch = IsCrouching;
         input.Jump |= _jump;
+        input.JumpHeld = IsDown(TouchButton.Jump);
         input.Fire |= _fire;
         input.Reload |= _reload;
         _jump = _fire = _reload = false;

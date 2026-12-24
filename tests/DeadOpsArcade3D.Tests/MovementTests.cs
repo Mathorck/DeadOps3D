@@ -52,7 +52,7 @@ public class MovementTests
                 input = new PlayerInput
                 {
                     Forward = random.Next(3) > 0, Backward = random.Next(4) == 0, Left = random.Next(3) == 0, Right = random.Next(3) == 0,
-                    Sprint = random.Next(2) == 0, Jump = random.Next(4) == 0
+                    Sprint = random.Next(2) == 0, Jump = random.Next(4) == 0, JumpHeld = random.Next(2) == 0
                 };
             _service.Look(random.NextSingle() * 12 - 6, 0);
             _service.Move(input);
@@ -98,7 +98,43 @@ public class MovementTests
         Assert.Equal(stopped, Position.X);
     }
 
-    /// <summary>A jump goes on when the keys are released, and never goes faster than a sprint</summary>
+    /// <summary>Holding the jump key and turning to the side of the walk makes the player faster than a sprint, up to a limit</summary>
+    [Fact]
+    public void Bunny_hopping_gives_speed()
+    {
+        _map.Load(new bool[100, 100]);
+        Place(50, 50);
+        LookTowards(1, 0);
+        float speed = 0, previousSpeed = 0;
+        for (int step = 0; step < 600; step++)
+        {
+            bool toTheRight = step / 42 % 2 == 0; // the other side at each jump
+            _service.Look(toTheRight ? 2 : -2, 0);
+            Vector3 start = Position;
+            _service.Move(new PlayerInput { Forward = true, Sprint = true, JumpHeld = step > 20, Left = !toTheRight, Right = toTheRight });
+            Vector3 movement = Position - start;
+            previousSpeed = speed;
+            speed = new Vector2(movement.X, movement.Z).Length();
+            Assert.True(speed < 0.101f, $"Step {step}: {speed}");
+            if (step > 100) Assert.True(speed > previousSpeed - 0.002f, $"Step {step}: from {previousSpeed} to {speed}"); // nothing lost on the ground
+        }
+        Assert.True(speed > 0.09f, $"Only {speed}");
+    }
+
+    /// <summary>Holding the jump key without turning gives no speed</summary>
+    [Fact]
+    public void Jumping_straight_on_gives_no_speed()
+    {
+        _map.Load(new bool[100, 100]);
+        Place(10, 50);
+        LookTowards(1, 0);
+        for (int step = 0; step < 300; step++) _service.Move(new PlayerInput { Forward = true, Sprint = true, JumpHeld = true });
+        float start = Position.X;
+        for (int step = 0; step < 100; step++) _service.Move(new PlayerInput { Forward = true, Sprint = true, JumpHeld = true });
+        Assert.InRange(Position.X - start, 4.9f, 5.1f);
+    }
+
+    /// <summary>A jump goes on when the keys are released, at the same speed</summary>
     [Fact]
     public void A_jump_keeps_its_momentum()
     {
@@ -108,7 +144,7 @@ public class MovementTests
         float start = Position.X;
         _service.Move(new PlayerInput { Forward = true, Sprint = true, Jump = true });
         for (int step = 0; step < 20; step++) _service.Move(default);
-        Assert.InRange(Position.X - start, 0.6f, 21 * 0.05f);
+        Assert.InRange(Position.X - start, 1.04f, 1.06f);
     }
 
     private void Place(int x, int y, float offsetX = 0, float offsetZ = 0)
