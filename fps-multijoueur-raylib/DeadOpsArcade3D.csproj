@@ -316,7 +316,7 @@
         <None Update="ressources\textures\Under.png">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
-        <None Update="ressources\sound\bullet.wav">
+        <None Update="ressources\sound\*.wav">
           <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
     </ItemGroup>

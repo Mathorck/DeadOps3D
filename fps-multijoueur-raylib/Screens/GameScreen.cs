@@ -74,6 +74,7 @@ public class GameScreen : IScreen
         while (_accumulator >= GameplayService.STEP)
         {
             _gameplay.Update(_input, _menu.IsOpen);
+            _sound.Update();
             _input.Jump = _input.Fire = _input.Reload = false;
             _accumulator -= GameplayService.STEP;
         }

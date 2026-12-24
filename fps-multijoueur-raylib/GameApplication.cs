@@ -151,7 +151,7 @@ public class GameApplication
         IEmoteService emotes = new EmoteService();
         IKillFeedService killFeed = new KillFeedService();
         IGameplayService gameplay = new GameplayService(_client, localPlayer, remotePlayers, weapon, bullets, emotes, killFeed);
-        ISoundService sound = new SoundService(bullets, localPlayer);
+        ISoundService sound = new SoundService(bullets, weapon, localPlayer, remotePlayers);
 
         Psx psx = new(_settings, _map);
         Lighting lighting = new(_map, psx);

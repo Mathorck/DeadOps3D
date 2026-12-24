@@ -41,7 +41,7 @@
         <WasmFilesToIncludeInFileSystem Include="../fps-multijoueur-raylib/ressources/model3d/ammo/bullet.glb" TargetPath="ressources/model3d/ammo/%(Filename)%(Extension)"/>
         <WasmFilesToIncludeInFileSystem Include="../fps-multijoueur-raylib/ressources/model3d/character/*.glb" Exclude="../fps-multijoueur-raylib/ressources/model3d/character/greenman.glb" TargetPath="ressources/model3d/character/%(Filename)%(Extension)"/>
         <WasmFilesToIncludeInFileSystem Include="../fps-multijoueur-raylib/ressources/model3d/scattergun.glb" TargetPath="ressources/model3d/%(Filename)%(Extension)"/>
-        <WasmFilesToIncludeInFileSystem Include="../fps-multijoueur-raylib/ressources/sound/bullet.wav" TargetPath="ressources/sound/%(Filename)%(Extension)"/>
+        <WasmFilesToIncludeInFileSystem Include="../fps-multijoueur-raylib/ressources/sound/*.wav" TargetPath="ressources/sound/%(Filename)%(Extension)"/>
         <WasmFilesToIncludeInFileSystem Include="../fps-multijoueur-raylib/ressources/textures/Map.png;../fps-multijoueur-raylib/ressources/textures/Under.png" TargetPath="ressources/textures/%(Filename)%(Extension)"/>
     </ItemGroup>
 
